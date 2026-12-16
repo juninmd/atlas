@@ -61,12 +61,12 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
       <button v-for="[id, label, path] in VIEWS" :key="id" class="vbtn" :data-view="id" :aria-pressed="state.view === id" @click="state.view = id">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="path" /></svg>{{ label }}
       </button>
-      <button class="vbtn" aria-label="Abrir paleta de comandos" @click="state.palette = true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>Comandos <kbd>Ctrl K</kbd></button>
+      <button class="vbtn util" aria-label="Abrir paleta de comandos" @click="state.palette = true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><span class="lbl">Comandos</span> <kbd>Ctrl K</kbd></button>
       <div class="sp"></div>
       <button v-if="state.installEvent" class="btn install" @click="install">Instalar app</button>
       <button class="vbtn" id="connBtn" @click="state.connectOpen = true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg><span class="who-txt">{{ state.phase === 'ready' ? state.conn.user : 'Conectar' }}</span></button>
-      <button v-if="state.phase === 'ready'" id="refreshBtn" class="vbtn" :disabled="state.loading" :aria-busy="state.loading" @click="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /></svg>{{ state.loading ? 'Atualizando…' : 'Atualizar' }}</button>
-      <button class="vbtn" @click="toggleTheme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>Tema</button>
+      <button v-if="state.phase === 'ready'" id="refreshBtn" class="vbtn util" :disabled="state.loading" :aria-busy="state.loading" @click="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /></svg><span class="lbl">{{ state.loading ? 'Atualizando…' : 'Atualizar' }}</span></button>
+      <button class="vbtn util" @click="toggleTheme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg><span class="lbl">Tema</span></button>
       <div class="net" :class="{ off: !state.online }"><i aria-hidden="true"></i><span id="netTxt">{{ netTxt }}</span></div>
     </aside>
 
