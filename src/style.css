@@ -322,8 +322,8 @@ textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px var(--g
 #connect[open]{display:flex;flex-direction:column;animation:up .25s backwards}
 #connect form{display:flex;flex-direction:column;flex:1;min-height:0}
 #connect .c-head{padding:var(--sp-6) var(--sp-6) var(--sp-4)}
-.c-body{display:grid;gap:var(--sp-4);min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 var(--sp-6) var(--sp-4)}
-.c-foot{display:grid;gap:var(--sp-3);padding:var(--sp-4) var(--sp-6) var(--sp-6);border-top:1px solid var(--line);background:var(--surf)}
+#connect .c-body{display:grid;gap:var(--sp-4);min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 var(--sp-6) var(--sp-4)}
+#connect .c-foot{display:grid;gap:var(--sp-3);padding:var(--sp-4) var(--sp-6) var(--sp-6);border-top:1px solid var(--line);background:var(--surf)}
 #connect h2{font-size:var(--fs-2xl)}
 .c-head{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3)}
 .lead{font-size:var(--fs-md);color:var(--mut)}
