@@ -2,7 +2,7 @@
 import { onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
 import { state, activeSet, openRepo, setTip } from '../store.ts'
 import { createConstellation } from '../lib/constellation.ts'
-import { STATUS, statusOf } from '../lib/format.ts'
+import { STATUS, STATUS_ORDER, statusOf } from '../lib/format.ts'
 const cv = ref<HTMLCanvasElement | null>(null); let c: ReturnType<typeof createConstellation> | undefined
 onMounted(() => {
   c = createConstellation(cv.value!, {
@@ -20,11 +20,13 @@ watch(() => state.view, v => { if (v === 'const') nextTick(() => c?.size()) })
 
 <template>
   <div class="view cv-full" id="v-const">
-    <div class="legend2">
-      <span v-for="s in ['ativo', 'manutencao', 'experimento', 'abandonado']" :key="s" class="chip" :style="{ '--c': `var(--st-${s})`, background: 'var(--surf)' }"><i></i>{{ STATUS[s] }}</span>
-      <button class="chip" style="background:var(--surf)" @click="state.colorBy = state.colorBy === 'status' ? 'lang' : 'status'">Cor por: {{ state.colorBy === 'status' ? 'status' : 'linguagem' }}</button>
+    <div class="cv-top">
+      <ul v-if="state.colorBy === 'status'" class="legend" aria-label="Legenda de status">
+        <li v-for="s in STATUS_ORDER" :key="s" :style="{ '--c': `var(--st-${s})` }"><i aria-hidden="true"></i>{{ STATUS[s] }}</li>
+      </ul>
+      <button class="chip" @click="state.colorBy = state.colorBy === 'status' ? 'lang' : 'status'">Cor por: {{ state.colorBy === 'status' ? 'status' : 'linguagem' }}</button>
     </div>
     <canvas ref="cv" aria-label="Constelação interativa com um ponto por repositório" role="img"></canvas>
-    <div class="hint">clique em uma estrela para abrir o dossiê</div>
+    <p class="hint">Clique em uma estrela para abrir o raio-X</p>
   </div>
 </template>

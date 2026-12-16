@@ -4,12 +4,25 @@ import { hue } from '../lib/constellation.ts'
 import type { Repo } from '../core/types.ts'
 withDefaults(defineProps<{ repo: Repo; index?: number }>(), { index: 0 })
 defineEmits<{ open: [repo: Repo] }>()
-function tilt(e: PointerEvent): void {
-  if (!matchMedia('(hover:hover)').matches) return
-  const el = e.currentTarget as HTMLElement, b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height
+// Inclinação e brilho seguem o ponteiro, no máximo uma vez por quadro (pointermove dispara bem mais que 60x/s).
+const canHover = matchMedia('(hover:hover) and (prefers-reduced-motion:no-preference)')
+let frame = 0, el: HTMLElement | null = null, px = 0, py = 0
+function apply(): void {
+  frame = 0
+  if (!el) return
+  const b = el.getBoundingClientRect(), x = (px - b.left) / b.width, y = (py - b.top) / b.height
   el.style.setProperty('--ry', (x - .5) * 7 + 'deg'); el.style.setProperty('--rx', (.5 - y) * 7 + 'deg'); el.style.setProperty('--mx', x * 100 + '%'); el.style.setProperty('--my', y * 100 + '%')
 }
-function untilt(e: PointerEvent): void { const el = e.currentTarget as HTMLElement; el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg') }
+function tilt(e: PointerEvent): void {
+  if (!canHover.matches) return
+  el = e.currentTarget as HTMLElement; px = e.clientX; py = e.clientY
+  if (!frame) frame = requestAnimationFrame(apply)
+}
+function untilt(e: PointerEvent): void {
+  if (frame) cancelAnimationFrame(frame)
+  frame = 0; el = null
+  const t = e.currentTarget as HTMLElement; t.style.setProperty('--rx', '0deg'); t.style.setProperty('--ry', '0deg')
+}
 </script>
 
 <template>
@@ -21,9 +34,9 @@ function untilt(e: PointerEvent): void { const el = e.currentTarget as HTMLEleme
     <h3>{{ repo.name }}</h3>
     <p>{{ repo.purpose }}</p>
     <div class="c-foot">
-      <span class="lang"><i></i>{{ repo.language || 'Sem linguagem' }}</span>
-      <span>{{ repo.scan.riskCount }} riscos</span>
-      <span class="hbar"><span><b :style="{ '--w': healthOf(repo) + '%', width: healthOf(repo) + '%' }"></b></span>{{ healthOf(repo) }}</span>
+      <span class="lang"><i aria-hidden="true"></i>{{ repo.language || 'Sem linguagem' }}</span>
+      <span>{{ repo.scan.riskCount }} {{ repo.scan.riskCount === 1 ? 'risco' : 'riscos' }}</span>
+      <span class="hbar"><span aria-hidden="true"><b :style="{ width: healthOf(repo) + '%' }"></b></span>{{ healthOf(repo) }}</span>
     </div>
   </button>
 </template>

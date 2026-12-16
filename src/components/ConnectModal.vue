@@ -17,7 +17,7 @@ const reset = computed(() => state.rate.reset ? new Date(state.rate.reset).toLoc
   <dialog id="connect" ref="dlg" aria-labelledby="connTitle" @close="state.connectOpen = false" @cancel="!connected && $event.preventDefault()">
     <form @submit.prevent="submit(true)">
       <div class="c-head"><h2 id="connTitle">Conectar ao GitHub</h2>
-        <button v-if="connected" type="button" class="x" aria-label="Fechar" @click="state.connectOpen = false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
+        <button v-if="connected" type="button" class="x" aria-label="Fechar" @click="state.connectOpen = false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button></div>
       <p class="lead">O Atlas lê seus repositórios direto da API do GitHub, no seu navegador. Nada passa por servidor nosso.</p>
       <label class="fld"><span>Usuário do GitHub</span><input id="cUser" v-model="user" autocomplete="username" spellcheck="false" placeholder="octocat"></label>
       <label class="fld"><span>Token de acesso <em>(opcional)</em></span>
