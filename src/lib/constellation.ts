@@ -58,7 +58,7 @@ export function createConstellation(canvas: HTMLCanvasElement, { labels = false,
       ctx.fillStyle = g; ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2)
     }
     if (labels) {
-      ctx.font = '10.5px "JetBrains Mono",monospace'; ctx.textAlign = 'center'; ctx.fillStyle = cols.mut; ctx.globalAlpha = .8
+      ctx.font = '12px "JetBrains Mono",ui-monospace,monospace'; ctx.textAlign = 'center'; ctx.fillStyle = cols.mut; ctx.globalAlpha = .8
       for (const k of keys) { const c = clusters[k]; ctx.fillText(`${k} · ${c.n}`, W / 2 + c.x * S0 + gx * 8, H / 2 + c.y * S0 - c.sd * S0 * 2.3 + gy * 8) }
       ctx.globalAlpha = 1
     }
@@ -111,7 +111,15 @@ export function createConstellation(canvas: HTMLCanvasElement, { labels = false,
     draw()
   }
   const ro = new ResizeObserver(size); ro.observe(canvas)
-  const loop = (t: number): void => { if (running) { draw(t); requestAnimationFrame(loop) } }
+  // Parada, a constelação só cintila (ciclos de 3 s ou mais): 30 quadros/s bastam. Com o ponteiro em cima ou a paralaxe
+// ainda assentando, desenha em todo quadro.
+let last = 0
+const loop = (t: number): void => {
+  if (!running) return
+  const settling = hover >= 0 || Math.abs(tx - gx) > .002 || Math.abs(ty - gy) > .002
+  if (settling || t - last >= 30) { last = t; draw(t) }
+  requestAnimationFrame(loop)
+}
   const io = new IntersectionObserver(es => {
     const v = es[0].isIntersecting
     if (v && !running && !RM) { running = true; requestAnimationFrame(loop) } else if (!v) running = false
