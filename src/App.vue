@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { state, init, refresh, analyzeAll, filtered, totals, resetFilters, options, CATEGORY_NAMES, projectTypes, toggleTheme, toast } from './store.ts'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { state, init, refresh, analyzeAll, filtered, totals, resetFilters, options, statusCounts, CATEGORY_NAMES, projectTypes, toggleTheme, toast } from './store.ts'
 import { download, toCsv, toJson, toMarkdown, topicsPlan } from './lib/export.ts'
 import type { View } from './store.ts'
 import type { Repo, Status } from './core/types.ts'
@@ -37,9 +37,9 @@ const VIEWS: [View, string, string][] = [
 ]
 const search = ref<HTMLInputElement | null>(null)
 const statuses: Status[] = ['ativo', 'manutencao', 'experimento', 'abandonado']
-const counts = (): Partial<Record<Status, number>> => { const c: Partial<Record<Status, number>> = {}; state.repos.forEach(r => { c[r.scan.status] = (c[r.scan.status] ?? 0) + 1 }); return c }
 const tipLeft = (x: number): number => Math.min(innerWidth - 270, x + 14)
 const rateTxt = () => state.rate.limit ? `${state.rate.remaining}/${state.rate.limit} consultas` : ''
+const netTxt = computed(() => !state.online ? 'Você está offline' : state.phase === 'ready' ? `${state.conn.scope === 'private' ? 'Com privados' : 'Só públicos'} · ${rateTxt()}` : 'Não conectado')
 
 function onKey(e: KeyboardEvent): void {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName ?? '')
@@ -56,30 +56,30 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
 
 <template>
   <div class="app">
-    <aside class="rail" aria-label="Visões">
-      <div class="brand"><i></i>atlas</div>
+    <aside class="rail" aria-label="Navegação">
+      <div class="brand"><i aria-hidden="true"></i>atlas</div>
       <button v-for="[id, label, path] in VIEWS" :key="id" class="vbtn" :data-view="id" :aria-pressed="state.view === id" @click="state.view = id">
-        <svg viewBox="0 0 24 24"><path :d="path" /></svg>{{ label }}
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="path" /></svg>{{ label }}
       </button>
-      <button class="vbtn" aria-label="Abrir paleta de comandos" @click="state.palette = true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>Comandos <small class="mono" style="margin-left:auto">Ctrl K</small></button>
+      <button class="vbtn util" aria-label="Abrir paleta de comandos" @click="state.palette = true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><span class="lbl">Comandos</span> <kbd>Ctrl K</kbd></button>
       <div class="sp"></div>
       <button v-if="state.installEvent" class="btn install" @click="install">Instalar app</button>
-      <button class="vbtn" id="connBtn" @click="state.connectOpen = true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>{{ state.phase === 'ready' ? state.conn.user : 'Conectar' }}</button>
-      <button v-if="state.phase === 'ready'" id="refreshBtn" class="vbtn" :disabled="state.loading" :aria-busy="state.loading" @click="refresh"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /></svg>{{ state.loading ? 'Atualizando…' : 'Atualizar' }}</button>
-      <button class="vbtn" @click="toggleTheme"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>Tema</button>
-      <div class="net"><i :style="{ background: state.online ? '' : 'var(--st-experimento)' }"></i><span id="netTxt">{{ !state.online ? 'Você está offline' : state.phase === 'ready' ? `${state.conn.scope === 'private' ? 'Com privados' : 'Só públicos'} · ${rateTxt()}` : 'Não conectado' }}</span></div>
+      <button class="vbtn" id="connBtn" @click="state.connectOpen = true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg><span class="who-txt">{{ state.phase === 'ready' ? state.conn.user : 'Conectar' }}</span></button>
+      <button v-if="state.phase === 'ready'" id="refreshBtn" class="vbtn util" :disabled="state.loading" :aria-busy="state.loading" @click="refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" /></svg><span class="lbl">{{ state.loading ? 'Atualizando…' : 'Atualizar' }}</span></button>
+      <button class="vbtn util" @click="toggleTheme"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg><span class="lbl">Tema</span></button>
+      <div class="net" :class="{ off: !state.online }"><i aria-hidden="true"></i><span id="netTxt">{{ netTxt }}</span></div>
     </aside>
 
     <div class="main">
       <div class="bar">
-        <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
+        <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
           <input ref="search" id="q" v-model="state.q" type="search" placeholder="Busque uma ideia, ferramenta, linguagem, tecnologia ou topic…" aria-label="Buscar aplicações"><kbd>/</kbd></label>
-        <div class="filters" id="chips">
+        <div class="filters" id="chips" role="group" aria-label="Status">
           <button class="chip" :aria-pressed="!state.status" @click="state.status = ''">Todos</button>
-          <button v-for="s in statuses" :key="s" class="chip" :aria-pressed="state.status === s" :style="{ '--c': `var(--st-${s})` }" @click="state.status = state.status === s ? '' : s"><i></i>{{ STATUS[s] }} <span class="mono">{{ counts()[s] ?? 0 }}</span></button>
+          <button v-for="s in statuses" :key="s" class="chip" :aria-pressed="state.status === s" :style="{ '--c': `var(--st-${s})` }" @click="state.status = state.status === s ? '' : s"><i></i>{{ STATUS[s] }} <span class="mono">{{ statusCounts[s] ?? 0 }}</span></button>
           <button class="chip" :aria-pressed="state.pending" @click="state.pending = !state.pending">Finalidade pendente</button>
         </div>
-        <div class="filters">
+        <div class="filters" role="group" aria-label="Filtros e ordem">
           <select v-model="state.lang" class="sel" aria-label="Linguagem"><option value="">Todas as linguagens</option><option v-for="l in options.languages" :key="l">{{ l }}</option></select>
           <select v-model="state.cat" class="sel" aria-label="Categoria"><option value="">Todas as categorias</option><option v-for="c in CATEGORY_NAMES" :key="c">{{ c }}</option><option value="uncategorized">Sem categoria</option></select>
           <select v-model="state.topic" class="sel" aria-label="Topic"><option value="">Todos os topics</option><option value="missing">Sem topics</option><option v-for="t in options.topics" :key="t">{{ t }}</option></select>
@@ -87,22 +87,27 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
           <select v-model="state.kind" class="sel" aria-label="Origem"><option value="">Originais, forks e arquivados</option><option value="own">Só originais</option><option value="fork">Só forks</option><option value="archived">Só arquivados</option></select>
           <select v-if="state.conn.scope === 'private'" v-model="state.vis" class="sel" aria-label="Visibilidade"><option value="">Públicos e privados</option><option value="public">Públicos</option><option value="private">Privados</option></select>
           <select v-model="state.sort" class="sel" aria-label="Ordenar"><option value="recent">Mais recentes</option><option value="health">Maior saúde</option><option value="risks">Mais riscos</option><option value="stars">Mais estrelas</option><option value="name">Nome A–Z</option></select>
-          <button class="chip" id="reset" @click="resetFilters">Limpar</button>
+          <button class="chip ghost" id="reset" @click="resetFilters">Limpar</button>
         </div>
         <div class="countline"><span id="count">{{ filtered.length }} de {{ state.repos.length }} repositórios</span>
+          <span class="kpistrip"><span><b>{{ totals.deep }}</b>analisados a fundo</span><span><b>{{ totals.risks }}</b>riscos</span><span v-if="totals.deep"><b>{{ totals.noCI }}</b>sem CI</span>
+            <button class="chip" id="analyzeBtn" :disabled="state.analysis.running" @click="analyzeAll">{{ state.analysis.running ? `Analisando ${state.analysis.done}/${state.analysis.total}…` : 'Analisar stack e CI' }}</button></span>
           <details v-if="state.phase === 'ready'" ref="menu" class="menu"><summary class="chip" id="exportBtn">Exportar</summary>
             <div class="menu-list" role="menu" :aria-label="`Exportar ${filtered.length} repositórios do filtro atual`">
               <button role="menuitem" @click="exportAs('csv')">Planilha (CSV)</button><button role="menuitem" @click="exportAs('json')">Dados (JSON)</button>
               <button role="menuitem" @click="exportAs('md')">Relatório (Markdown)</button><button role="menuitem" @click="exportAs('topics')">Plano de topics</button>
               <small>{{ filtered.length }} repositórios do filtro atual<template v-if="state.conn.scope === 'private'">, incluindo privados</template></small>
-            </div></details>
-          <span class="kpistrip"><span><b>{{ totals.deep }}</b>analisados a fundo</span><span><b>{{ totals.risks }}</b>riscos</span><span v-if="totals.deep"><b>{{ totals.noCI }}</b>sem CI</span>
-            <button class="chip" id="analyzeBtn" :disabled="state.analysis.running" @click="analyzeAll">{{ state.analysis.running ? `Analisando ${state.analysis.done}/${state.analysis.total}…` : 'Analisar stack e CI' }}</button></span></div>
+            </div></details></div>
         <p v-if="state.analysis.message" class="note" role="status">{{ state.analysis.message }}</p>
       </div>
       <div class="stage">
-        <div v-if="state.phase === 'welcome'" class="empty" id="welcome"><h3>Conheça tudo que você construiu.</h3><p>Conecte sua conta do GitHub para ver seus repositórios com raio-X de saúde, riscos e stack.</p><button class="btn pri" @click="state.connectOpen = true">Conectar ao GitHub</button></div>
-        <div v-else-if="state.loading && !state.repos.length" class="loading" role="status">Coletando seus repositórios…</div>
+        <div v-if="state.phase === 'welcome'" class="empty hero" id="welcome">
+          <svg class="hero-mark" viewBox="0 0 132 80" aria-hidden="true"><path d="M18 52 52 20l30 34 32-28M52 20l-6 46M82 54l-36 12" /><circle cx="18" cy="52" r="5" class="s1" /><circle cx="52" cy="20" r="6" class="s2" /><circle cx="82" cy="54" r="5" class="s3" /><circle cx="114" cy="26" r="4" class="s4" /><circle cx="46" cy="66" r="3.5" class="s5" /></svg>
+          <h3>Conheça tudo que você construiu.</h3>
+          <p>Conecte sua conta do GitHub para ver seus repositórios com raio-X de saúde, riscos e stack.</p>
+          <button class="btn pri" @click="state.connectOpen = true">Conectar ao GitHub</button>
+        </div>
+        <div v-else-if="state.loading && !state.repos.length" class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Coletando seus repositórios…</div>
         <template v-else>
           <ConstellationView v-show="state.view === 'const'" />
           <GridView v-if="state.view === 'grid'" />
@@ -116,6 +121,6 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
   <Drawer />
   <Palette />
   <ConnectModal />
-  <div v-if="state.tip" class="tip show" :style="{ left: tipLeft(state.tip.x) + 'px', top: state.tip.y + 16 + 'px' }" role="tooltip">{{ state.tip.text }}</div>
+  <div v-if="state.tip" class="tip" :style="{ left: tipLeft(state.tip.x) + 'px', top: state.tip.y + 16 + 'px' }" role="tooltip">{{ state.tip.text }}</div>
   <div v-if="state.toast" class="toast" role="status"><span>{{ state.toast.msg }}</span><button v-if="state.toast.undo" @click="state.toast.undo(); state.toast = null">Desfazer</button></div>
 </template>

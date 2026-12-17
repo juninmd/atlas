@@ -16,7 +16,7 @@ const risks = computed(() => { const r = STATUS_ORDER.map(s => { const L = filte
   <div class="view" id="v-health">
     <div id="mosaic">
       <section v-for="g in groups" :key="g.s" class="mosaic-sec" :style="{ '--c': `var(--st-${g.s})` }">
-        <header><b>{{ STATUS[g.s] }}</b><span>{{ g.L.length }} repositórios· saúde média {{ g.avg }}</span></header>
+        <header><b>{{ STATUS[g.s] }}</b><span>{{ g.L.length }} {{ g.L.length === 1 ? 'repositório' : 'repositórios' }} · saúde média {{ g.avg }}</span></header>
         <div class="cells">
           <button v-for="(r, i) in g.L" :key="r.name" class="cell" :class="{ off: !activeSet.has(r._i), lockc: r.private }" :aria-label="`${r.name}, saúde ${healthOf(r)}`"
             :style="{ '--c': statusVar(r), '--o': (healthOf(r) / 100).toFixed(2), '--d': Math.min(900, i * 2) }"
@@ -26,9 +26,10 @@ const risks = computed(() => { const r = STATUS_ORDER.map(s => { const L = filte
     </div>
     <div class="charts">
       <div class="panel"><h4>Linguagens no filtro atual</h4>
-        <div class="bars"><div v-for="x in langs" :key="x.l"><span>{{ x.l }}</span><em :style="{ '--w': x.w + '%', width: x.w + '%', '--c': `hsl(${hue(x.l)} 75% var(--sl))` }"></em><span>{{ x.n }}</span></div></div></div>
+        <div v-if="langs.length" class="bars"><div v-for="x in langs" :key="x.l"><span>{{ x.l }}</span><em :style="{ width: x.w + '%', '--c': `hsl(${hue(x.l)} 75% var(--sl))` }"></em><span>{{ x.n }}</span></div></div>
+        <p v-else class="small">Nenhum repositório no filtro atual.</p></div>
       <div class="panel"><h4>Riscos médios por status</h4>
-        <div class="bars"><div v-for="x in risks" :key="x.s"><span>{{ STATUS[x.s] }}</span><em :style="{ '--w': x.w + '%', width: x.w + '%', '--c': `var(--st-${x.s})` }"></em><span>{{ x.v.toFixed(1) }}</span></div></div></div>
+        <div class="bars"><div v-for="x in risks" :key="x.s"><span>{{ STATUS[x.s] }}</span><em :style="{ width: x.w + '%', '--c': `var(--st-${x.s})` }"></em><span>{{ x.v.toFixed(1) }}</span></div></div></div>
     </div>
   </div>
 </template>

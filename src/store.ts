@@ -1,5 +1,5 @@
-import { reactive, computed } from 'vue'
-import { categories as categoryDefs, projectTypes, enrich } from './core/catalog.ts'
+import { reactive, computed, shallowRef, toRaw } from 'vue'
+import { categories as categoryDefs, projectTypes, classify } from './core/classify.ts'
 import { createClient } from './core/github.ts'
 import type { ApiError, RateInfo } from './core/github.ts'
 import { analyze } from './core/analyze.ts'
@@ -7,8 +7,7 @@ import { collectRepo, collectStack, SCHEMA } from './core/stack-collect.ts'
 import { report } from './core/stack-query.ts'
 import type { Report } from './core/stack-query.ts'
 import { forgetSecrets } from './core/redact.ts'
-import type { ReadmeDoc, Repo, RepoMeta, StackEntry, StackIndex } from './core/types.ts'
-import { createRenderer } from './lib/md.ts'
+import type { ReadmeDoc, Repo, RepoMeta, StackEntry, StackIndex, Status } from './core/types.ts'
 import { credentials } from './lib/credentials.ts'
 import { db } from './lib/db.ts'
 import { statusOf } from './lib/format.ts'
@@ -55,7 +54,16 @@ let stackIndex: StackIndex = { schema: SCHEMA, repos: [] }
 const hhmm = (ms: number | string) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 /* filtros */
-const hay = (r: Repo): string => [r.name, r.purpose, r.language, ...(r.topics || []), ...(r.categories || []), ...r.scan.techs.map(t => t.name)].join(' ').toLocaleLowerCase('pt-BR')
+// O texto de busca de cada repositório só muda quando finalidade, categorias, topics ou raio-X mudam: guarda e reaproveita.
+interface Hay { purpose: string; categories: string[]; topics: string[]; scan: Repo['scan']; text: string }
+const hayCache = new WeakMap<object, Hay>()
+function hay(r: Repo): string {
+  const { purpose, categories, topics, scan } = r, key = toRaw(r), c = hayCache.get(key)
+  if (c && c.purpose === purpose && c.categories === categories && c.topics === topics && c.scan === scan) return c.text
+  const text = [r.name, purpose, r.language, ...(topics || []), ...(categories || []), ...scan.techs.map(t => t.name)].join(' ').toLocaleLowerCase('pt-BR')
+  hayCache.set(key, { purpose, categories, topics, scan, text })
+  return text
+}
 const SORTS: Record<string, (a: Repo, b: Repo) => number> = {
   recent: (a, b) => (b.pushed_at || '').localeCompare(a.pushed_at || ''),
   stars: (a, b) => b.stars - a.stars,
@@ -78,6 +86,12 @@ export const filtered = computed<Repo[]>(() => {
   ).sort(SORTS[state.sort] ?? SORTS.recent!)
 })
 export const activeSet = computed(() => new Set(filtered.value.map(r => r._i)))
+/** Quantos repositórios (fora os removidos) há em cada status, para os chips de filtro. */
+export const statusCounts = computed(() => {
+  const c: Partial<Record<Status, number>> = {}
+  for (const r of state.repos) if (!state.removed.has(r.name)) c[r.scan.status] = (c[r.scan.status] ?? 0) + 1
+  return c
+})
 export const options = computed(() => ({
   languages: [...new Set(state.repos.map(r => r.language).filter((l): l is string => Boolean(l)))].sort(),
   topics: [...new Set(state.repos.flatMap(r => r.topics))].sort(),
@@ -98,7 +112,7 @@ function applyNote(repo: Repo): Repo {
 }
 function build(list: RepoMeta[]): void {
   raw = list
-  state.repos = list.map((r, i) => applyNote({ ...enrich(r), _i: i, scan: analyze(r, entryOf(r)) }))
+  state.repos = list.map((r, i) => applyNote({ ...classify(r), _i: i, scan: analyze(r, entryOf(r)) }))
 }
 /** Divergências entre repositórios (Node, gerenciador de pacotes, Docker, workflows), a partir do índice de stack. */
 const refreshReport = (): void => { state.report = stackIndex.repos.length ? report(stackIndex) : null }
@@ -185,17 +199,33 @@ export async function analyzeOne(repo: Repo): Promise<void> {
 export async function loadReadme(repo: Repo): Promise<ReadmeDoc> {
   const cur = repo.readme
   if (cur && cur.status !== 'unloaded' && !(cur.status === 'error' && !cur.rateLimited)) return cur
+  void loadRenderer()
   const doc = await client.readme(repo)
   repo.readme = doc
   if (doc.status === 'ok' && !state.notes[repo.name] && repo.purposeSource === 'Pendente') {
+    const { enrich } = await import('./core/catalog.ts')
     const e = enrich(raw.find(x => x.name === repo.name) || repo, doc)
     Object.assign(repo, { purpose: e.purpose, purposeSource: e.purposeSource, categories: e.categories, suggestedTopics: e.suggestedTopics, projectType: e.projectType })
   }
   return doc
 }
+// O renderizador (markdown-it) só carrega quando o primeiro README é aberto: o app abre sem ele.
 let current: Repo | null = null
-const renderMarkdown = createRenderer(() => current ? `${current.url}/blob/${current.branch || 'main'}/README.md` : 'https://github.com/')
-export const renderFor = (repo: Repo, text: string): string => { current = repo; return renderMarkdown(text) }
+const renderMarkdown = shallowRef<((text: string) => string) | null>(null)
+let rendererLoad: Promise<void> | undefined
+function loadRenderer(): Promise<void> {
+  rendererLoad ??= import('./lib/md.ts').then(
+    m => { renderMarkdown.value = m.createRenderer(() => current ? `${current.url}/blob/${current.branch || 'main'}/README.md` : 'https://github.com/') },
+    () => { rendererLoad = undefined })
+  return rendererLoad
+}
+/** HTML seguro do README; devolve '' enquanto o renderizador carrega (quem chama num computed recalcula quando ele chega). */
+export const renderFor = (repo: Repo, text: string): string => {
+  current = repo
+  const render = renderMarkdown.value
+  if (!render) { void loadRenderer(); return '' }
+  return render(text)
+}
 
 /* ficha pessoal, remoção, toast, tema */
 export async function saveNote(repo: Repo, { purpose, categories }: Note): Promise<void> {
