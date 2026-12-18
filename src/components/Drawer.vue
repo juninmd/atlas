@@ -14,6 +14,19 @@ const topics = computed(() => r.value ? [...new Set([...(r.value.suggestedTopics
 const sig = computed(() => r.value?.scan.signals ?? null)
 const YN = (v: boolean | null): string => v === null ? 'não se aplica' : v ? 'sim' : 'não'
 let req = 0
+const readmeLoads = new WeakMap<Repo, Promise<ReadmeDoc>>()
+function fetchReadme(repo: Repo): Promise<ReadmeDoc> {
+  const pending = readmeLoads.get(repo)
+  if (pending) return pending
+  let load: Promise<ReadmeDoc>
+  load = loadReadme(repo).finally(() => { if (readmeLoads.get(repo) === load) readmeLoads.delete(repo) })
+  readmeLoads.set(repo, load)
+  return load
+}
+async function readReadme(repo: Repo, id: number) {
+  const rd = await fetchReadme(repo)
+  if (id === req) readme.value = rd
+}
 watch(r, async (repo: Repo | null) => {
   if (!repo) { dlg.value?.open && dlg.value.close(); return }
   const id = ++req
@@ -21,7 +34,11 @@ watch(r, async (repo: Repo | null) => {
   readme.value = repo.readme || { status: 'missing', text: '' }
   await nextTick(); if (!dlg.value!.open) dlg.value!.showModal()
   requestAnimationFrame(() => ring.value = true)
-  const rd = await loadReadme(repo); if (id === req) readme.value = rd
+  // README sob demanda: só busca quando a aba precisa dele; descrição já existente não gasta cota.
+  if (state.tab === 'readme' || repo.purposeSource === 'Pendente') await readReadme(repo, id)
+})
+watch(() => state.tab, tab => {
+  if (tab === 'readme' && r.value) void readReadme(r.value, req)
 })
 // WAI-ARIA tabs: arrows/Home/End move selection and focus (roving tabindex).
 function onTabKey(e: KeyboardEvent) {

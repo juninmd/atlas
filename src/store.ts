@@ -51,6 +51,14 @@ export const state = reactive<State>({
 const client = createClient({ getToken: () => credentials.token(), onRate: r => { state.rate = r } })
 let raw: RepoMeta[] = []
 let stackIndex: StackIndex = { schema: SCHEMA, repos: [] }
+let stackByKey = new Map<string, StackEntry>()
+let indexedStack: StackIndex | null = null
+const stackKey = (r: Pick<RepoMeta, 'owner' | 'name'>): string => `${r.owner}/${r.name}`
+function refreshStackMap(): void {
+  if (indexedStack === stackIndex) return
+  indexedStack = stackIndex
+  stackByKey = new Map(stackIndex.repos.map(e => [stackKey(e), e]))
+}
 const hhmm = (ms: number | string) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 /* filtros */
@@ -104,7 +112,7 @@ export const totals = computed(() => {
 export function resetFilters(): void { Object.assign(state, { q: '', status: '', lang: '', cat: '', topic: '', ptype: '', kind: '', vis: '', pending: false, sort: 'recent' }) }
 
 /* montagem do catálogo a partir da lista crua */
-const entryOf = (r: Pick<RepoMeta, 'owner' | 'name'>): StackEntry | undefined => stackIndex.repos.find(e => e.owner === r.owner && e.name === r.name)
+const entryOf = (r: Pick<RepoMeta, 'owner' | 'name'>): StackEntry | undefined => { refreshStackMap(); return stackByKey.get(stackKey(r)) }
 function applyNote(repo: Repo): Repo {
   const n = state.notes[repo.name]
   if (n) { repo.purpose = n.purpose; repo.categories = n.categories; repo.purposeSource = 'Anotação pessoal' }
@@ -115,7 +123,7 @@ function build(list: RepoMeta[]): void {
   state.repos = list.map((r, i) => applyNote({ ...classify(r), _i: i, scan: analyze(r, entryOf(r)) }))
 }
 /** Divergências entre repositórios (Node, gerenciador de pacotes, Docker, workflows), a partir do índice de stack. */
-const refreshReport = (): void => { state.report = stackIndex.repos.length ? report(stackIndex) : null }
+const refreshReport = (): void => { refreshStackMap(); state.report = stackIndex.repos.length ? report(stackIndex) : null }
 function rescan(repo: Repo): void { const r = raw.find(x => x.name === repo.name); if (r) repo.scan = analyze(r, entryOf(r)) }
 
 function explain(e: unknown): string {

@@ -12,8 +12,8 @@ onMounted(() => {
 })
 onBeforeUnmount(() => c?.destroy())
 watch(() => state.repos, () => c?.refresh())
-watch(activeSet, () => c?.draw())
-watch(() => state.colorBy, () => c?.draw())
+watch(activeSet, () => { if (state.view === 'const') c?.draw() })
+watch(() => state.colorBy, () => { if (state.view === 'const') c?.draw() })
 watch(() => state.theme, () => nextTick(() => c?.recolor()))
 watch(() => state.view, v => { if (v === 'const') nextTick(() => c?.size()) })
 </script>
