@@ -52,10 +52,12 @@ const client = createClient({ getToken: () => credentials.token(), onRate: r => 
 let raw: RepoMeta[] = []
 let stackIndex: StackIndex = { schema: SCHEMA, repos: [] }
 let stackByKey = new Map<string, StackEntry>()
+let indexedStack: StackIndex | null = null
 const stackKey = (r: Pick<RepoMeta, 'owner' | 'name'>): string => `${r.owner}/${r.name}`
-function setStackIndex(next: StackIndex): void {
-  stackIndex = next
-  stackByKey = new Map(next.repos.map(e => [stackKey(e), e]))
+function refreshStackMap(): void {
+  if (indexedStack === stackIndex) return
+  indexedStack = stackIndex
+  stackByKey = new Map(stackIndex.repos.map(e => [stackKey(e), e]))
 }
 const hhmm = (ms: number | string) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
@@ -110,7 +112,7 @@ export const totals = computed(() => {
 export function resetFilters(): void { Object.assign(state, { q: '', status: '', lang: '', cat: '', topic: '', ptype: '', kind: '', vis: '', pending: false, sort: 'recent' }) }
 
 /* montagem do catálogo a partir da lista crua */
-const entryOf = (r: Pick<RepoMeta, 'owner' | 'name'>): StackEntry | undefined => stackByKey.get(stackKey(r))
+const entryOf = (r: Pick<RepoMeta, 'owner' | 'name'>): StackEntry | undefined => { refreshStackMap(); return stackByKey.get(stackKey(r)) }
 function applyNote(repo: Repo): Repo {
   const n = state.notes[repo.name]
   if (n) { repo.purpose = n.purpose; repo.categories = n.categories; repo.purposeSource = 'Anotação pessoal' }
@@ -121,7 +123,7 @@ function build(list: RepoMeta[]): void {
   state.repos = list.map((r, i) => applyNote({ ...classify(r), _i: i, scan: analyze(r, entryOf(r)) }))
 }
 /** Divergências entre repositórios (Node, gerenciador de pacotes, Docker, workflows), a partir do índice de stack. */
-const refreshReport = (): void => { state.report = stackIndex.repos.length ? report(stackIndex) : null }
+const refreshReport = (): void => { refreshStackMap(); state.report = stackIndex.repos.length ? report(stackIndex) : null }
 function rescan(repo: Repo): void { const r = raw.find(x => x.name === repo.name); if (r) repo.scan = analyze(r, entryOf(r)) }
 
 function explain(e: unknown): string {
@@ -147,7 +149,7 @@ export async function connect({ user = '', token, remember = false, force = fals
     state.conn = { user: target, login: login || '', scope: includePrivate ? 'private' : 'public', hasToken: Boolean(token), remembered: Boolean(token) && remember }
     const key = `snap:${target.toLowerCase()}:${includePrivate}`
     const snap = force ? undefined : await db.get<Snapshot>(key)
-    setStackIndex((await db.get<StackIndex>(`stack:${target.toLowerCase()}`)) || { schema: SCHEMA, repos: [] })
+    stackIndex = (await db.get<StackIndex>(`stack:${target.toLowerCase()}`)) || { schema: SCHEMA, repos: [] }
     refreshReport()
     if (snap && Date.now() - snap.at < FRESH_MS) { state.generated = new Date(snap.at).toISOString(); build(snap.repos) }
     else {
@@ -167,7 +169,7 @@ export async function refresh(): Promise<boolean> {
 }
 export async function disconnect(): Promise<void> {
   credentials.clearAll(); forgetSecrets(); await db.clear()
-  raw = []; setStackIndex({ schema: SCHEMA, repos: [] })
+  raw = []; stackIndex = { schema: SCHEMA, repos: [] }
   Object.assign(state, { repos: [], report: null, phase: 'welcome', error: '', conn: { ...NO_CONN }, rate: { ...NO_RATE }, generated: '', selected: null })
   resetFilters()
 }
@@ -186,7 +188,7 @@ export async function analyzeAll(): Promise<void> {
   if (a.running) return
   Object.assign(a, { running: true, done: 0, total: raw.length, message: '' })
   const { index, fetched, failed, halted } = await collectStack(raw, stackIndex, { get: (p, o) => client.api(p, o), onProgress: (d, t) => { a.done = d; a.total = t }, shouldStop: lowQuota })
-  setStackIndex(index); await db.set(`stack:${state.conn.user.toLowerCase()}`, index)
+  stackIndex = index; await db.set(`stack:${state.conn.user.toLowerCase()}`, index)
   state.repos.forEach(rescan); refreshReport()
   Object.assign(a, { running: false, message: halted ? `Parou: ${halted}. Rode de novo para continuar de onde parou.` : `${fetched} repositórios analisados${failed ? `, ${failed} com falha` : ''}.` })
 }
@@ -196,7 +198,7 @@ export async function analyzeOne(repo: Repo): Promise<void> {
   try {
     const result = await collectRepo(r, (p, o) => client.api(p, o))
     const entry: StackEntry = { name: r.name, owner: r.owner, private: r.private, archived: r.archived, fork: r.fork, branch: r.branch, pushed_at: r.pushed_at, ...result }
-    setStackIndex({ ...stackIndex, repos: [...stackIndex.repos.filter(e => !(e.owner === r.owner && e.name === r.name)), entry] })
+    stackIndex = { ...stackIndex, repos: [...stackIndex.repos.filter(e => !(e.owner === r.owner && e.name === r.name)), entry] }
     await db.set(`stack:${state.conn.user.toLowerCase()}`, stackIndex); rescan(repo); refreshReport()
   } catch (e) { state.analysis.message = explain(e) }
 }
