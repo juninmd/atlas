@@ -150,9 +150,11 @@ O que um token no navegador ainda arrisca: uma falha de XSS poderia lê-lo. Por 
 | Ação | Custo aproximado |
 |---|---|
 | Listar repositórios | 1 consulta a cada 100 repositórios |
-| Abrir o README de um repositório | 1 consulta |
+| Abrir a aba README de um repositório (ou abrir um repositório sem descrição) | 1 consulta |
 | Analisar um repositório a fundo | 1 (árvore) + 1 por manifesto e por workflow, geralmente de 4 a 8 |
 | Analisar todos | Cerca de 6 por repositório. Repositórios sem push novo vêm do cache |
+
+O painel de um repositório que já tem descrição não busca o README ao abrir: o conteúdo só é carregado quando a aba README é selecionada.
 
 A análise em massa para sozinha quando restam menos de 40 consultas e informa a hora em que a cota renova. Ao rodar de novo, ela continua de onde parou. O estado da cota aparece no rodapé da barra lateral.
 
@@ -232,7 +234,7 @@ O site fica em `https://<usuário>.github.io/<repositório>/`. Como o build não
 
 ## CLI e servidor MCP
 
-As CLIs e o MCP usam a credencial do `gh` ou a variável `GH_TOKEN`, só no processo Node.
+As CLIs e o MCP usam `GH_TOKEN` ou `GITHUB_TOKEN`; sem eles, leem a credencial do `gh`, só no processo Node. `GH_USER` escolhe outro usuário público, e repositórios privados exigem um token do próprio usuário autenticado.
 
 ```bash
 pnpm topics:plan     # grava .catalog/topics-plan.json para você revisar

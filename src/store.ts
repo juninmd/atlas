@@ -51,6 +51,12 @@ export const state = reactive<State>({
 const client = createClient({ getToken: () => credentials.token(), onRate: r => { state.rate = r } })
 let raw: RepoMeta[] = []
 let stackIndex: StackIndex = { schema: SCHEMA, repos: [] }
+let stackByKey = new Map<string, StackEntry>()
+const stackKey = (r: Pick<RepoMeta, 'owner' | 'name'>): string => `${r.owner}/${r.name}`
+function setStackIndex(next: StackIndex): void {
+  stackIndex = next
+  stackByKey = new Map(next.repos.map(e => [stackKey(e), e]))
+}
 const hhmm = (ms: number | string) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 /* filtros */
@@ -104,7 +110,7 @@ export const totals = computed(() => {
 export function resetFilters(): void { Object.assign(state, { q: '', status: '', lang: '', cat: '', topic: '', ptype: '', kind: '', vis: '', pending: false, sort: 'recent' }) }
 
 /* montagem do catálogo a partir da lista crua */
-const entryOf = (r: Pick<RepoMeta, 'owner' | 'name'>): StackEntry | undefined => stackIndex.repos.find(e => e.owner === r.owner && e.name === r.name)
+const entryOf = (r: Pick<RepoMeta, 'owner' | 'name'>): StackEntry | undefined => stackByKey.get(stackKey(r))
 function applyNote(repo: Repo): Repo {
   const n = state.notes[repo.name]
   if (n) { repo.purpose = n.purpose; repo.categories = n.categories; repo.purposeSource = 'Anotação pessoal' }
@@ -141,7 +147,7 @@ export async function connect({ user = '', token, remember = false, force = fals
     state.conn = { user: target, login: login || '', scope: includePrivate ? 'private' : 'public', hasToken: Boolean(token), remembered: Boolean(token) && remember }
     const key = `snap:${target.toLowerCase()}:${includePrivate}`
     const snap = force ? undefined : await db.get<Snapshot>(key)
-    stackIndex = (await db.get<StackIndex>(`stack:${target.toLowerCase()}`)) || { schema: SCHEMA, repos: [] }
+    setStackIndex((await db.get<StackIndex>(`stack:${target.toLowerCase()}`)) || { schema: SCHEMA, repos: [] })
     refreshReport()
     if (snap && Date.now() - snap.at < FRESH_MS) { state.generated = new Date(snap.at).toISOString(); build(snap.repos) }
     else {
@@ -161,7 +167,7 @@ export async function refresh(): Promise<boolean> {
 }
 export async function disconnect(): Promise<void> {
   credentials.clearAll(); forgetSecrets(); await db.clear()
-  raw = []; stackIndex = { schema: SCHEMA, repos: [] }
+  raw = []; setStackIndex({ schema: SCHEMA, repos: [] })
   Object.assign(state, { repos: [], report: null, phase: 'welcome', error: '', conn: { ...NO_CONN }, rate: { ...NO_RATE }, generated: '', selected: null })
   resetFilters()
 }
@@ -180,7 +186,7 @@ export async function analyzeAll(): Promise<void> {
   if (a.running) return
   Object.assign(a, { running: true, done: 0, total: raw.length, message: '' })
   const { index, fetched, failed, halted } = await collectStack(raw, stackIndex, { get: (p, o) => client.api(p, o), onProgress: (d, t) => { a.done = d; a.total = t }, shouldStop: lowQuota })
-  stackIndex = index; await db.set(`stack:${state.conn.user.toLowerCase()}`, index)
+  setStackIndex(index); await db.set(`stack:${state.conn.user.toLowerCase()}`, index)
   state.repos.forEach(rescan); refreshReport()
   Object.assign(a, { running: false, message: halted ? `Parou: ${halted}. Rode de novo para continuar de onde parou.` : `${fetched} repositórios analisados${failed ? `, ${failed} com falha` : ''}.` })
 }
@@ -190,7 +196,7 @@ export async function analyzeOne(repo: Repo): Promise<void> {
   try {
     const result = await collectRepo(r, (p, o) => client.api(p, o))
     const entry: StackEntry = { name: r.name, owner: r.owner, private: r.private, archived: r.archived, fork: r.fork, branch: r.branch, pushed_at: r.pushed_at, ...result }
-    stackIndex = { ...stackIndex, repos: [...stackIndex.repos.filter(e => !(e.owner === r.owner && e.name === r.name)), entry] }
+    setStackIndex({ ...stackIndex, repos: [...stackIndex.repos.filter(e => !(e.owner === r.owner && e.name === r.name)), entry] })
     await db.set(`stack:${state.conn.user.toLowerCase()}`, stackIndex); rescan(repo); refreshReport()
   } catch (e) { state.analysis.message = explain(e) }
 }

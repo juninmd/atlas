@@ -126,6 +126,20 @@ test('raio-X: abas do drawer seguem o padrão WAI-ARIA e respondem às setas', a
   await expect(page.getByRole('tab', { name: 'Ficha' })).toHaveAttribute('aria-selected', 'true')
 })
 
+test('abrir repositório com descrição não busca o README antes da aba README', async ({ page }) => {
+  const seen = await mockGithub(page)
+  await page.goto('/')
+  await connectPublic(page)
+  await page.click('[data-view=grid]')
+  await page.fill('#q', 'alpha')
+  await page.locator('.repo-card').first().click()
+  await expect(page.locator('#dbody')).toContainText('Projeto alpha para testes')
+  expect(seen.some(s => s.path.endsWith('/readme'))).toBe(false)
+  await page.getByRole('tab', { name: 'README' }).click()
+  await expect(page.locator('.readme h1')).toHaveText('Olá')
+  expect(seen.filter(s => s.path.endsWith('/readme'))).toHaveLength(1)
+})
+
 test('raio-X: riscos por metadados, README seguro e análise a fundo', async ({ page }) => {
   await mockGithub(page)
   await page.goto('/')
