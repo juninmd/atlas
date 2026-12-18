@@ -44,3 +44,10 @@ test('saúde fica entre 4 e 99 e cai com riscos', () => {
 test('entrada com erro ou vazia não conta como análise profunda', () => {
   assert.equal(analyze(base, { ...entry(), status: 'error' }, NOW).deep, false)
 })
+test('Docker com porta de registry e sem tag conta como imagem sem versão fixa', () => {
+  const risks = (docker: string[]) => analyze(base, entry({ runtimes: { docker } }), NOW).risks.map(r => r.id)
+  assert.ok(risks(['registry:5000/app']).includes('docker-latest'))
+  assert.ok(risks(['registry:5000/app:latest']).includes('docker-latest'))
+  assert.ok(!risks(['registry:5000/app:1.2']).includes('docker-latest'))
+  assert.ok(!risks(['node@sha256:abc123']).includes('docker-latest'))
+})

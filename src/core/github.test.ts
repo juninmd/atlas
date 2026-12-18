@@ -42,3 +42,19 @@ test('a short Retry-After is honoured and the request is retried', async () => {
     })
   } finally { globalThis.fetch = original }
 })
+
+test('exhausted 429 retries still flag rate limited so callers can stop', async () => {
+  const original = globalThis.fetch
+  globalThis.fetch = fakeFetch(Array.from({ length: 5 }, () => new Response('', { status: 429, headers: { 'retry-after': '1' } })))
+  try {
+    await withInstantTimers(async waits => {
+      const before = Date.now()
+      const error = await createClient().api('user').then(() => null, (e: ApiError) => e)
+      assert.ok(error, 'expected the call to reject')
+      assert.equal(error.status, 429)
+      assert.equal(error.rateLimited, true)
+      assert.ok(Date.parse(error.resetAt ?? '') >= before + 1000)
+      assert.deepEqual(waits, [1000, 1000, 1000, 1000])
+    })
+  } finally { globalThis.fetch = original }
+})
