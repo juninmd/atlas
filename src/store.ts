@@ -132,21 +132,26 @@ export interface ConnectInput { user?: string; token?: string | null; remember?:
 export async function connect({ user = '', token, remember = false, force = false }: ConnectInput): Promise<boolean> {
   state.error = ''; state.loading = true
   try {
-    credentials.saveToken(token || '', remember); credentials.saveUser(user.trim())
+    const cleanUser = user.trim(), cleanToken = (token ?? '').trim()
+    const auth = createClient({ getToken: () => cleanToken || null, onRate: r => { state.rate = r } })
     let login: string | null = null
-    if (token) login = (await client.me()).login
-    const target = user.trim() || login
+    if (cleanToken) login = (await auth.me()).login
+    const target = cleanUser || login
     if (!target) throw new Error('Informe o usuário do GitHub ou um token.')
-    const includePrivate = Boolean(token) && login!.toLowerCase() === target.toLowerCase()
-    state.conn = { user: target, login: login || '', scope: includePrivate ? 'private' : 'public', hasToken: Boolean(token), remembered: Boolean(token) && remember }
+    const includePrivate = Boolean(cleanToken) && login!.toLowerCase() === target.toLowerCase()
     const key = `snap:${target.toLowerCase()}:${includePrivate}`
     const snap = force ? undefined : await db.get<Snapshot>(key)
-    stackIndex = (await db.get<StackIndex>(`stack:${target.toLowerCase()}`)) || { schema: SCHEMA, repos: [] }
+    const nextStack = (await db.get<StackIndex>(`stack:${target.toLowerCase()}`)) || { schema: SCHEMA, repos: [] }
+    const cachedSnap = snap && Date.now() - snap.at < FRESH_MS
+    const list = cachedSnap ? null : await auth.inventory({ user: target, includePrivate })
+    // Só persiste credenciais depois que todas as consultas deram certo: erro de token ou usuário não sobrescreve a sessão válida.
+    credentials.saveToken(cleanToken, remember); credentials.saveUser(cleanUser)
+    state.conn = { user: target, login: login || '', scope: includePrivate ? 'private' : 'public', hasToken: Boolean(cleanToken), remembered: Boolean(cleanToken) && remember }
+    stackIndex = nextStack
     refreshReport()
-    if (snap && Date.now() - snap.at < FRESH_MS) { state.generated = new Date(snap.at).toISOString(); build(snap.repos) }
+    if (cachedSnap) { state.generated = new Date(snap!.at).toISOString(); build(snap!.repos) }
     else {
-      const list = await client.inventory({ user: target, includePrivate })
-      await db.set(key, { at: Date.now(), repos: list } satisfies Snapshot); state.generated = new Date().toISOString(); build(list)
+      await db.set(key, { at: Date.now(), repos: list! } satisfies Snapshot); state.generated = new Date().toISOString(); build(list!)
     }
     state.phase = 'ready'; state.connectOpen = false
     return true
@@ -162,7 +167,7 @@ export async function refresh(): Promise<boolean> {
 export async function disconnect(): Promise<void> {
   credentials.clearAll(); forgetSecrets(); await db.clear()
   raw = []; stackIndex = { schema: SCHEMA, repos: [] }
-  Object.assign(state, { repos: [], report: null, phase: 'welcome', error: '', conn: { ...NO_CONN }, rate: { ...NO_RATE }, generated: '', selected: null })
+  Object.assign(state, { repos: [], report: null, phase: 'welcome', error: '', conn: { ...NO_CONN }, rate: { ...NO_RATE }, generated: '', selected: null, connectOpen: false })
   resetFilters()
 }
 export async function init(): Promise<void> {

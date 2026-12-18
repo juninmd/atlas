@@ -88,9 +88,30 @@ test('lembrar token persiste no reload e "Sair e apagar dados" limpa tudo', asyn
   await page.click('#connBtn')
   await page.getByRole('button', { name: 'Sair e apagar dados' }).click()
   await expect(page.locator('#welcome')).toBeVisible()
+  await expect(modal(page)).toBeHidden()
   expect(await page.evaluate(() => [JSON.stringify(localStorage), JSON.stringify(sessionStorage)].join())).not.toMatch(/atlas-token|atlas-user/)
   await page.reload()
   await expect(modal(page)).toBeVisible()
+})
+
+test('falha ao reconectar não sobrescreve o token válido salvo', async ({ page }) => {
+  await mockGithub(page)
+  await page.goto('/')
+  await page.fill('#cUser', 'octo'); await page.fill('#cToken', TOKEN); await page.check('#cRemember')
+  await page.locator('#connect button[type=submit]').click()
+  await expect(page.locator('#count')).toContainText('de 4')
+  await page.click('#connBtn')
+  await page.unroute('https://api.github.com/**')
+  await mockGithub(page, { unauthorized: true })
+  await page.fill('#cToken', 'github_pat_WRONGTOKEN0123456789abcdefghij')
+  await page.locator('#connect button[type=submit]').click()
+  await expect(modal(page)).toContainText('Token inválido ou expirado')
+  const stored = await page.evaluate(() => ({ token: sessionStorage.getItem('atlas-token') || localStorage.getItem('atlas-token'), user: localStorage.getItem('atlas-user') }))
+  expect(stored).toEqual({ token: TOKEN, user: 'octo' })
+  await page.unroute('https://api.github.com/**')
+  await mockGithub(page)
+  await page.reload()
+  await expect(page.locator('#count')).toContainText('de 4')
 })
 
 test('erros do GitHub viram mensagens claras', async ({ page }) => {
@@ -187,6 +208,18 @@ test('exportar: CSV, JSON, Markdown e plano de topics respeitam o filtro', async
   expect((await grab('Relatório (Markdown)')).text).toContain('# Atlas · Raio-X de octo')
   const plan = JSON.parse((await grab('Plano de topics')).text) as { name: string; before: string[] }[]
   expect(plan[0]).toMatchObject({ name: 'alpha', before: ['demo'] })
+})
+
+test('deck responde às setas mesmo com o foco fora da visão', async ({ page }) => {
+  await mockGithub(page)
+  await page.goto('/')
+  await connectPublic(page)
+  await page.click('[data-view=deck]')
+  await expect(page.locator('#v-deck .deck-count')).toHaveText('1 / 3')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('#v-deck .deck-count')).toHaveText('2 / 3')
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('#v-deck .deck-count')).toHaveText('1 / 3')
 })
 
 test('a visão vira o hash da URL e o hash abre a visão', async ({ page }) => {
