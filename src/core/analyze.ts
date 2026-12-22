@@ -32,6 +32,12 @@ export function deepSignals(entry: StackEntry | null | undefined): DeepSignals |
   }
 }
 
+const isUnpinnedImage = (image: string): boolean => {
+  if (image.includes('@')) return false
+  const last = image.slice(image.lastIndexOf('/') + 1)
+  return !last.includes(':') || /:latest$/i.test(last)
+}
+
 export function risksOf(repo: Meta, deep: DeepSignals | null, now = Date.now()): Risk[] {
   const out: Risk[] = [], age = ageDays(repo, now)
   const add = (id: string, sev: Severity, text: string, fix: string) => out.push({ id, sev, text, fix })
@@ -43,7 +49,7 @@ export function risksOf(repo: Meta, deep: DeepSignals | null, now = Date.now()):
   if (deep && !repo.archived && !repo.fork) {
     if (!deep.ci) add('no-ci', 'media', 'Sem workflow de CI.', 'Adicione um workflow do GitHub Actions com build e testes.')
     if (deep.lockfile === false) add('no-lockfile', 'media', 'Manifesto de dependências sem lockfile.', 'Versione o lockfile para builds reproduzíveis.')
-    if (deep.docker.some(i => !/[:@]/.test(i) || /:latest$/.test(i))) add('docker-latest', 'baixa', 'Imagem base do Dockerfile sem versão fixa.', 'Fixe a versão (ou o digest) da imagem base.')
+    if (deep.docker.some(isUnpinnedImage)) add('docker-latest', 'baixa', 'Imagem base do Dockerfile sem versão fixa.', 'Fixe a versão (ou o digest) da imagem base.')
     if (deep.parseErrors) add('bad-manifest', 'baixa', 'Manifesto com JSON inválido.', 'Corrija o arquivo de manifesto.')
   }
   return out.sort((a, b) => WEIGHT[b.sev] - WEIGHT[a.sev])

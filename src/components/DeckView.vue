@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
-import { filtered, openRepo, removeRepo, loadReadme, renderFor, projectTypes } from '../store.ts'
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue'
+import { state, filtered, openRepo, removeRepo, loadReadme, renderFor, projectTypes } from '../store.ts'
 import { STATUS, statusOf, statusVar, healthOf, fmtDate } from '../lib/format.ts'
 import type { ReadmeDoc } from '../core/types.ts'
 const cursor = ref(0), swap = ref(0), readme = ref<ReadmeDoc>({ status: 'unloaded', text: '' }), loading = ref(false)
@@ -15,12 +15,21 @@ watch(repo, async r => {
   const d = await loadReadme(r); if (id === req) { readme.value = d; loading.value = false }
 }, { immediate: true })
 const step = (n: number) => cursor.value = Math.max(0, Math.min(filtered.value.length - 1, cursor.value + n))
-function key(e: KeyboardEvent) { if (/INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)) return; if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1) }
+function key(e: KeyboardEvent) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return
+  const t = e.target as HTMLElement | null
+  if (t && (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || t.isContentEditable)) return
+  if (state.selected || state.palette || state.connectOpen) return
+  if (e.key === 'ArrowRight') { step(1); e.preventDefault() }
+  else if (e.key === 'ArrowLeft') { step(-1); e.preventDefault() }
+}
+onMounted(() => addEventListener('keydown', key))
+onBeforeUnmount(() => removeEventListener('keydown', key))
 let sx = 0
 </script>
 
 <template>
-  <div class="view" id="v-deck" @keydown="key" tabindex="-1">
+  <div class="view" id="v-deck" tabindex="-1">
     <div v-if="!repo" class="empty">
       <span class="empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM2 8v8M22 8v8" /></svg></span>
       <h3>Nenhum repositório no filtro.</h3><p>Mude a busca ou os filtros para folhear os repositórios aqui.</p></div>

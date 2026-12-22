@@ -56,9 +56,10 @@ export function createClient({ getToken = () => null, onRate, base = API }: Clie
         return api(path, { token, method, body, attempt: attempt + 1 })
       }
       const error: ApiError = new Error(`GitHub retornou HTTP ${response.status}`); error.status = response.status
-      if (retryAfter > MAX_RETRY_WAIT) {
+      // Secundaria (429 ou 403 com Retry-After) continua sendo limite mesmo depois das tentativas.
+      if (retryAfter > MAX_RETRY_WAIT || response.status === 429 || (response.status === 403 && h.has('retry-after'))) {
         error.rateLimited = true
-        error.resetAt = new Date(Date.now() + retryAfter).toISOString()
+        if (Number.isFinite(retryAfter) && retryAfter > 0) error.resetAt = new Date(Date.now() + retryAfter).toISOString()
       }
       // Cota primaria esgotada: quem chama pode parar cedo e informar quando volta.
       if (response.status === 403 && h.get('x-ratelimit-remaining') === '0') {
