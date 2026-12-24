@@ -55,10 +55,18 @@ export function risksOf(repo: Meta, deep: DeepSignals | null, now = Date.now()):
   return out.sort((a, b) => WEIGHT[b.sev] - WEIGHT[a.sev])
 }
 
-export function healthOf(status: Status, repo: Pick<RepoMeta, 'pushed_at'>, risks: Risk[], now = Date.now()): number {
-  const recent = ageDays(repo, now) <= 30 ? 8 : 0
+export interface HealthBreakdown { base: number; recent: number; penalty: number; health: number; potential: number }
+
+// Decompoe a nota em base, bonus de push recente e penalidade; o potencial ignora os riscos.
+export function healthBreakdown(status: Status, repo: Pick<RepoMeta, 'pushed_at'>, risks: Risk[], now = Date.now()): HealthBreakdown {
+  const base = BASE[status], recent = ageDays(repo, now) <= 30 ? 8 : 0
   const penalty = risks.reduce((a, r) => a + WEIGHT[r.sev] * 1.5, 0)
-  return Math.max(4, Math.min(99, Math.round(BASE[status] + recent - penalty)))
+  const clamp = (n: number): number => Math.max(4, Math.min(99, Math.round(n)))
+  return { base, recent, penalty, health: clamp(base + recent - penalty), potential: clamp(base + recent) }
+}
+
+export function healthOf(status: Status, repo: Pick<RepoMeta, 'pushed_at'>, risks: Risk[], now = Date.now()): number {
+  return healthBreakdown(status, repo, risks, now).health
 }
 
 export function techsOf(entry: StackEntry | null | undefined): Tech[] {
@@ -73,5 +81,6 @@ export function analyze(repo: Meta & Pick<RepoMeta, 'pushed_at'>, entry: StackEn
   const deep = deepSignals(entry)
   const status = statusOf(repo, deep, now)
   const risks = risksOf(repo, deep, now)
-  return { status, health: healthOf(status, repo, risks, now), risks, riskCount: risks.length, deep: Boolean(deep), signals: deep, techs: techsOf(entry), runtimes: usable(entry) ? entry.stack.runtimes : {} }
+  const score = healthBreakdown(status, repo, risks, now)
+  return { status, health: score.health, potential: score.potential, risks, riskCount: risks.length, deep: Boolean(deep), signals: deep, techs: techsOf(entry), runtimes: usable(entry) ? entry.stack.runtimes : {} }
 }

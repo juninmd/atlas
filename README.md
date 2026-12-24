@@ -28,7 +28,7 @@ Feito em **TypeScript** (modo `strict`), Vue 3 e Vite. Publicado como site está
 | **Constelação** | Um ponto por repositório, agrupado por linguagem. Cor por status ou por linguagem. Clique para abrir o raio-X. |
 | **Grade** | Cards com busca e filtros por status, linguagem, categoria, topic, tipo de projeto, origem (original, fork, arquivado) e visibilidade. |
 | **Deck** | Um repositório por vez, com o README renderizado ao lado. Navegue com as setas ou deslizando. |
-| **Saúde** | Mosaico por status, uma célula por repositório, com a pontuação de saúde e gráficos por linguagem e risco. |
+| **Saúde** | Mosaico por status, uma célula por repositório, com a pontuação de saúde, o potencial de ganho corrigindo os riscos e gráficos por linguagem e risco. |
 | **Quem usa?** | Quais repositórios usam uma dependência, quais têm mais riscos e quais estão sem CI. Depois da análise a fundo, mostra também as **divergências** entre repositórios: versões de Node, gerenciadores de pacotes, imagens base do Docker e versões de workflows reutilizáveis. |
 
 Também inclui:
@@ -113,6 +113,8 @@ saúde = base do status + 8 (se houve push nos últimos 30 dias) − 1,5 × Σ p
 ```
 
 A base é 72 para ativo, 58 para manutenção, 46 para experimento e 24 para abandonado. O peso é 4 para gravidade alta, 2,5 para média e 1 para baixa. É uma heurística para comparar repositórios entre si, não uma auditoria.
+
+O **potencial** é a nota sem descontar os riscos (base do status + bônus de push recente, limitada a 99). A diferença entre potencial e saúde atual mostra quanto o repositório ganha ao corrigir tudo o que foi apontado; o painel do repositório decompõe a conta em base, bônus e penalidade.
 
 ### Análise a fundo
 
