@@ -38,6 +38,7 @@ Também inclui:
 - **Remover do catálogo** com desfazer, para esconder o que você não quer ver.
 - **Exportar** o filtro atual em planilha (CSV), dados (JSON), relatório (Markdown) ou **plano de topics**, no mesmo formato da CLI. Salve em `.catalog/topics-plan.json`, revise e rode `pnpm topics:apply`. O CSV neutraliza células que começam com `=`, `+`, `-` ou `@`.
 - **Links por visão**: a URL guarda a visão (`#constelacao`, `#grade`, `#deck`, `#saude`, `#stack`), então dá para marcar ou compartilhar.
+- **Busca com operadores**: combine texto livre com `status:`, `lang:`, `topic:`, `stars:`, `health:`, `risks:`, `is:` (`private`, `public`, `fork`, `archived`, `original`) e `has:` (`ci`, `lockfile`, `license`, `topics`, `description`). Comparações aceitam `>`, `>=`, `<`, `<=`; os operadores reconhecidos viram chips removíveis abaixo da busca. Ex.: `status:abandonado lang:python stars:>=10`.
 - **Paleta de comandos** (`Ctrl K`), atalho `/` para a busca e `←` `→` no Deck.
 - **Tema claro e escuro**, que segue o sistema.
 - **PWA**: o shell do app funciona offline.
