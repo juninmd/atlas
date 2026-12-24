@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { state, filtered, activeSet, openRepo, setTip } from '../store.ts'
 import { STATUS, STATUS_ORDER, statusOf, statusVar, healthOf } from '../lib/format.ts'
 import { hue } from '../lib/constellation.ts'
+import { actionPlan } from '../core/action-plan.ts'
 const groups = computed(() => STATUS_ORDER.map(s => {
   const L = state.repos.filter(r => !state.removed.has(r.name) && statusOf(r) === s).sort((a, b) => healthOf(b) - healthOf(a))
   const avg = L.length ? Math.round(L.reduce((a, r) => a + healthOf(r), 0) / L.length) : null
@@ -17,6 +18,7 @@ const hope = computed(() => STATUS_ORDER.map(s => {
   const pot = L.length ? Math.round(L.reduce((a, x) => a + x.scan.potential, 0) / L.length) : 0
   return { s, n: L.length, cur, pot }
 }).filter(x => x.n))
+const plan = computed(() => actionPlan(filtered.value))
 </script>
 
 <template>
@@ -30,6 +32,19 @@ const hope = computed(() => STATUS_ORDER.map(s => {
             @click="openRepo(r)" @pointerenter="setTip(`${r.name} · saúde ${healthOf(r)} · potencial ${r.scan.potential}`, $event.clientX, $event.clientY)" @pointerleave="setTip(null)"></button>
         </div>
       </section>
+    </div>
+    <div v-if="plan.length" class="panel action-plan" id="action-plan">
+      <h4>O que corrigir primeiro</h4>
+      <ol class="action-list">
+        <li v-for="x in plan" :key="x.id">
+          <button class="action-row" :aria-label="`${x.label}: ${x.count} ${x.count === 1 ? 'repositório' : 'repositórios'}, ganho de ${x.gainTotal} pontos; abrir ${x.top.name}`" @click="openRepo(x.top, 'risks')">
+            <span class="action-main"><b>{{ x.label }}</b><small>{{ x.fix }}</small></span>
+            <span class="action-meta">{{ x.count }} {{ x.count === 1 ? 'repositório' : 'repositórios' }}</span>
+            <span class="action-gain">+{{ x.gainTotal }} pts</span>
+          </button>
+        </li>
+      </ol>
+      <p class="small">Ganho somado de saúde no filtro atual ao corrigir cada tipo de risco. Clique para abrir um repositório afetado.</p>
     </div>
     <div v-if="hope.length" class="panel hope">
       <h4>Potencial de saúde por status</h4>
@@ -56,6 +71,17 @@ const hope = computed(() => STATUS_ORDER.map(s => {
 </template>
 
 <style scoped>
+.action-plan{margin-top:var(--sp-4)}
+.action-list{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+.action-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-md);background:var(--surf2);text-align:left;transition:border-color var(--t-fast),background var(--t-fast)}
+.action-row:hover{border-color:var(--line2);background:var(--surf3)}
+.action-main{display:grid;gap:2px;min-width:0}
+.action-main b{font-size:var(--fs-sm);font-weight:600}
+.action-main small{font-size:var(--fs-xs);color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.action-meta{font-size:var(--fs-xs);color:var(--mut);white-space:nowrap}
+.action-gain{font-family:var(--f-mono);font-size:var(--fs-sm);font-weight:600;color:var(--st-ativo);white-space:nowrap;font-variant-numeric:tabular-nums}
+.action-plan .small{margin:var(--sp-3) 0 0;color:var(--mut);font-size:var(--fs-xs)}
+@media (max-width:560px){.action-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"main gain" "meta meta"}.action-main{grid-area:main}.action-gain{grid-area:gain}.action-meta{grid-area:meta}}
 .hope{margin-top:var(--sp-4)}
 .hope-bars{display:grid;gap:10px;font-size:var(--fs-xs)}
 .hope-bars > div{display:grid;grid-template-columns:104px 1fr 84px;gap:10px;align-items:center}
