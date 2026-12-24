@@ -68,3 +68,18 @@ test('sem riscos o potencial coincide com a saúde; status e idade mudam a base'
   const stale = analyze({ ...base, pushed_at: days(200) }, null, NOW)
   assert.equal(stale.potential, 58)
 })
+test('potencial é consistente com a saúde em todos os cenários', () => {
+  const cases = [
+    analyze(base, null, NOW),
+    analyze(base, entry(), NOW),
+    analyze({ ...base, open_issues: 25 }, null, NOW),
+    analyze({ ...base, archived: true }, null, NOW),
+    analyze({ ...base, description: '', topics: [], license: null, open_issues: 30 }, null, NOW),
+  ]
+  for (const scan of cases) {
+    assert.ok(scan.potential >= scan.health)
+    assert.equal(scan.health, healthBreakdown(scan.status, base, scan.risks, NOW).health)
+    assert.equal(scan.potential, healthBreakdown(scan.status, base, scan.risks, NOW).potential)
+    if (scan.risks.length === 0) assert.equal(scan.health, scan.potential)
+  }
+})

@@ -65,6 +65,10 @@ test('raio-X de repositório sem riscos mostra potencial igual à saúde', async
   await page.locator('.repo-card').first().click()
   await page.getByRole('tab', { name: 'Raio-X' }).click()
   const box = page.locator('.score-box')
-  await expect(box).toContainText('Sem riscos pendentes')
-  await expect(box.getByRole('img', { name: /Saúde atual 24 e potencial 24/ })).toBeVisible()
+  await expect(box).toContainText('Sem riscos pendentes: a saúde já está no teto do status.')
+  const img = box.getByRole('img', { name: 'Saúde atual 24 e potencial 24' })
+  await expect(img).toBeVisible()
+  const label = await img.getAttribute('aria-label')
+  const [, health, potential] = (label ?? '').match(/Saúde atual (\d+) e potencial (\d+)/) ?? []
+  expect(health).toBe(potential)
 })
