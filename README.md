@@ -116,6 +116,8 @@ A base é 72 para ativo, 58 para manutenção, 46 para experimento e 24 para aba
 
 O **potencial** é a nota sem descontar os riscos (base do status + bônus de push recente, limitada a 99). A diferença entre potencial e saúde atual mostra quanto o repositório ganha ao corrigir tudo o que foi apontado; o painel do repositório decompõe a conta em base, bônus e penalidade.
 
+Na visão **Saúde**, o painel **O que corrigir primeiro** agrega os riscos do filtro atual e ordena cada tipo pelo ganho somado de saúde ao corrigi-lo, com a contagem de repositórios afetados. Um clique abre um repositório afetado direto na aba de riscos.
+
 ### Análise a fundo
 
 O botão **Analisar stack e CI** (ou **Analisar este repositório**, no painel) lê a árvore de arquivos, os manifestos e os workflows de cada repositório:

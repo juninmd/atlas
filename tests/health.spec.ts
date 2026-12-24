@@ -57,6 +57,27 @@ test('raio-X decompõe a nota em base, bônus e riscos e mostra o potencial', as
   await expect(box.getByRole('img', { name: 'Saúde atual 76 e potencial 80' })).toBeVisible()
 })
 
+test('visão Saúde prioriza correções por ganho somado no filtro atual', async ({ page }) => {
+  await mockGithub(page)
+  await connectPublic(page)
+  await page.click('[data-view=health]')
+  const panel = page.locator('#action-plan')
+  await expect(panel.getByRole('heading', { name: 'O que corrigir primeiro' })).toBeVisible()
+  const rows = panel.locator('.action-row')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0)).toContainText('Muitas issues abertas')
+  await expect(rows.nth(0)).toContainText('2 repositórios')
+  await expect(rows.nth(0)).toContainText('+8 pts')
+  await expect(rows.nth(1)).toContainText('Sem licença')
+  await expect(rows.nth(1)).toContainText('+4 pts')
+  await expect(rows.nth(2)).toContainText('Sem topics')
+  await expect(rows.nth(2)).toContainText('+2 pts')
+  await rows.nth(0).click()
+  await expect(page.locator('#drawer')).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Riscos e melhorias' })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('#drawer')).toContainText('24 issues abertas.')
+})
+
 test('raio-X de repositório sem riscos mostra potencial igual à saúde', async ({ page }) => {
   await mockGithub(page)
   await connectPublic(page)
