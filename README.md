@@ -33,7 +33,7 @@ Feito em **TypeScript** (modo `strict`), Vue 3 e Vite. Publicado como site está
 
 Também inclui:
 
-- **Painel do repositório** com visão geral, raio-X, riscos e melhorias, README e ficha pessoal.
+- **Painel do repositório** com visão geral, raio-X, riscos e melhorias, README e ficha pessoal. Na visão geral, **Copiar resumo** leva para a área de transferência um Markdown com saúde, metadados, stack analisada e riscos em checklist.
 - **Ficha pessoal**: escreva a finalidade e escolha categorias. Fica só no seu navegador e não altera nada no GitHub.
 - **Remover do catálogo** com desfazer, para esconder o que você não quer ver.
 - **Exportar** o filtro atual em planilha (CSV), dados (JSON), relatório (Markdown) ou **plano de topics**, no mesmo formato da CLI. Salve em `.catalog/topics-plan.json`, revise e rode `pnpm topics:apply`. O CSV neutraliza células que começam com `=`, `+`, `-` ou `@`.

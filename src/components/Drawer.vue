@@ -6,7 +6,8 @@ import type { Tab } from '../store.ts'
 import { STATUS, SEV, statusOf, statusVar, healthOf, fmtDate, initial } from '../lib/format.ts'
 import { hue } from '../lib/constellation.ts'
 import { healthBreakdown } from '../core/analyze.ts'
-const dlg = ref<HTMLDialogElement | null>(null), readme = ref<ReadmeDoc>({ status: 'unloaded', text: '' }), purpose = ref(''), cats = ref<string[]>([]), saving = ref(false), ring = ref(false), scanning = ref(false)
+import { buildRepoSummary } from '../lib/repo-summary.ts'
+const dlg = ref<HTMLDialogElement | null>(null), readme = ref<ReadmeDoc>({ status: 'unloaded', text: '' }), purpose = ref(''), cats = ref<string[]>([]), saving = ref(false), ring = ref(false), scanning = ref(false), copyMsg = ref('')
 const TABS: [Tab, string][] = [['over', 'Visão geral'], ['tech', 'Raio-X'], ['risks', 'Riscos e melhorias'], ['readme', 'README'], ['ficha', 'Ficha']]
 const r = computed(() => state.selected as Repo | null)
 const C = 2 * Math.PI * 32
@@ -33,7 +34,7 @@ async function readReadme(repo: Repo, id: number) {
 watch(r, async (repo: Repo | null) => {
   if (!repo) { dlg.value?.open && dlg.value.close(); return }
   const id = ++req
-  ring.value = false; purpose.value = repo.purpose; cats.value = [...repo.categories]
+  ring.value = false; purpose.value = repo.purpose; cats.value = [...repo.categories]; copyMsg.value = ''
   readme.value = repo.readme || { status: 'missing', text: '' }
   await nextTick(); if (!dlg.value!.open) dlg.value!.showModal()
   requestAnimationFrame(() => ring.value = true)
@@ -57,6 +58,14 @@ const toggleCat = (c: string) => cats.value = cats.value.includes(c) ? cats.valu
 async function save() { saving.value = true; try { await saveNote(r.value!, { purpose: purpose.value.trim(), categories: cats.value }); toast('Ficha salva neste navegador.') } finally { saving.value = false } }
 function remove() { const repo = r.value!; close(); removeRepo(repo) }
 async function scan() { scanning.value = true; try { await analyzeOne(r.value!) } finally { scanning.value = false } }
+async function copySummary() {
+  if (!r.value) return
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+    await navigator.clipboard.writeText(buildRepoSummary(r.value))
+    copyMsg.value = 'Resumo em Markdown copiado.'
+  } catch { copyMsg.value = 'Não foi possível copiar. Verifique a permissão da área de transferência.' }
+}
 </script>
 
 <template>
@@ -84,7 +93,8 @@ async function scan() { scanning.value = true; try { await analyzeOne(r.value!) 
           <p class="meta-line">Fonte: {{ r.purposeSource }}<template v-if="r.projectType"> · {{ projectTypes[r.projectType] || r.projectType }}</template></p>
           <h4 class="sec-title">Categorias</h4><div class="chips"><span v-for="c in r.categories" :key="c" class="tag t-cat">{{ c }}</span><span v-if="!r.categories.length" class="note inline">Sem categoria. Use a aba Ficha.</span></div>
           <h4 class="sec-title">Topics</h4><div class="chips"><span v-for="t in topics" :key="t" class="tag t-new">{{ t }}</span><span v-if="!topics.length" class="note inline">Nenhum topic.</span></div>
-          <div class="actions"><a class="btn" :href="r.url" target="_blank" rel="noopener noreferrer">Abrir no GitHub ↗</a></div>
+          <div class="actions"><a class="btn" :href="r.url" target="_blank" rel="noopener noreferrer">Abrir no GitHub ↗</a><button id="copySummary" class="btn" @click="copySummary">Copiar resumo</button></div>
+          <p v-if="copyMsg" id="copyStatus" class="note" role="status">{{ copyMsg }}</p>
         </template>
         <template v-else-if="state.tab === 'tech'">
           <div v-if="hb" class="score-box">
