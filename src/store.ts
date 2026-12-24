@@ -3,6 +3,7 @@ import { categories as categoryDefs, projectTypes, classify } from './core/class
 import { createClient } from './core/github.ts'
 import type { ApiError, RateInfo } from './core/github.ts'
 import { analyze } from './core/analyze.ts'
+import { matchesQuery, parseQuery } from './core/query.ts'
 import { collectRepo, collectStack, SCHEMA } from './core/stack-collect.ts'
 import { report } from './core/stack-query.ts'
 import type { Report } from './core/stack-query.ts'
@@ -79,10 +80,11 @@ const SORTS: Record<string, (a: Repo, b: Repo) => number> = {
   health: (a, b) => b.scan.health - a.scan.health,
   risks: (a, b) => b.scan.riskCount - a.scan.riskCount,
 }
+export const parsedQuery = computed(() => parseQuery(state.q))
 export const filtered = computed<Repo[]>(() => {
-  const q = state.q.trim().toLocaleLowerCase('pt-BR')
+  const query = parsedQuery.value
   return state.repos.filter(r => !state.removed.has(r.name)
-    && (!q || hay(r).includes(q))
+    && matchesQuery(r, query, hay(r))
     && (!state.status || statusOf(r) === state.status)
     && (!state.cat || (state.cat === 'uncategorized' ? !r.categories.length : r.categories.includes(state.cat)))
     && (!state.lang || r.language === state.lang)

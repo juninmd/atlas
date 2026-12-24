@@ -13,6 +13,7 @@ import StackView from './components/StackView.vue'
 import Drawer from './components/Drawer.vue'
 import Palette from './components/Palette.vue'
 import ConnectModal from './components/ConnectModal.vue'
+import QueryChips from './components/QueryChips.vue'
 
 const HASH: Record<View, string> = { const: 'constelacao', grid: 'grade', deck: 'deck', health: 'saude', stack: 'stack' }
 const fromHash = (): View | null => (Object.entries(HASH).find(([, h]) => h === location.hash.slice(1))?.[0] as View | undefined) ?? null
@@ -73,7 +74,8 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
     <div class="main">
       <div class="bar">
         <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
-          <input ref="search" id="q" v-model="state.q" type="search" placeholder="Busque uma ideia, ferramenta, linguagem, tecnologia ou topic…" aria-label="Buscar aplicações"><kbd>/</kbd></label>
+          <input ref="search" id="q" v-model="state.q" type="search" placeholder="Busque ou filtre: status:ativo lang:python stars:>=10…" aria-label="Buscar aplicações"><kbd>/</kbd></label>
+        <QueryChips />
         <div class="filters" id="chips" role="group" aria-label="Status">
           <button class="chip" :aria-pressed="!state.status" @click="state.status = ''">Todos</button>
           <button v-for="s in statuses" :key="s" class="chip" :aria-pressed="state.status === s" :style="{ '--c': `var(--st-${s})` }" @click="state.status = state.status === s ? '' : s"><i></i>{{ STATUS[s] }} <span class="mono">{{ statusCounts[s] ?? 0 }}</span></button>
