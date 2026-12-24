@@ -274,6 +274,23 @@ test('mobile sem rolagem horizontal', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400)
 })
 
+test('celular: filtros recolhidos deixam a maior parte da tela para o conteúdo', async ({ page }) => {
+  await mockGithub(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/#grade')
+  await connectPublic(page)
+  const stage = page.locator('.stage'), toggle = page.getByRole('button', { name: /^Filtros/ })
+  expect((await stage.boundingBox())!.height).toBeGreaterThan(844 * 0.6)
+  await expect(page.getByLabel('Linguagem')).toBeHidden()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await page.getByLabel('Linguagem').selectOption('Rust')
+  await expect(page.locator('#count')).toContainText('1 de 3 repositórios')
+  await toggle.click()
+  await expect(page.getByLabel('Linguagem')).toBeHidden()
+  await expect(toggle).toContainText('1')
+})
+
 test('build sem nada hardcoded: CSP, sem usuário fixo e sem credencial', async () => {
   const html = await readFile('dist/index.html', 'utf8')
   expect(html).toContain("connect-src 'self' https://api.github.com")

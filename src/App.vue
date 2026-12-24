@@ -36,6 +36,9 @@ const VIEWS: [View, string, string][] = [
   ['stack', 'Quem usa?', 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5'],
 ]
 const search = ref<HTMLInputElement | null>(null)
+// No celular os filtros ficam recolhidos: abertos, ocupavam quase toda a tela e sobrava uma faixa para o conteúdo.
+const showFilters = ref(false)
+const activeFilters = computed(() => [state.lang, state.cat, state.topic, state.ptype, state.kind, state.vis].filter(Boolean).length + (state.sort === 'recent' ? 0 : 1))
 const statuses: Status[] = ['ativo', 'manutencao', 'experimento', 'abandonado']
 const tipLeft = (x: number): number => Math.min(innerWidth - 270, x + 14)
 const rateTxt = () => state.rate.limit ? `${state.rate.remaining}/${state.rate.limit} consultas` : ''
@@ -74,12 +77,13 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
       <div class="bar">
         <label class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg>
           <input ref="search" id="q" v-model="state.q" type="search" placeholder="Busque uma ideia, ferramenta, linguagem, tecnologia ou topic…" aria-label="Buscar aplicações"><kbd>/</kbd></label>
-        <div class="filters" id="chips" role="group" aria-label="Status">
+        <button id="filterToggle" class="chip filter-toggle" :aria-expanded="showFilters" aria-controls="moreFilters" @click="showFilters = !showFilters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" /></svg>Filtros<span v-if="activeFilters" class="badge" :aria-label="`${activeFilters} em uso`">{{ activeFilters }}</span></button>
+        <div class="filters status-row" id="chips" role="group" aria-label="Status">
           <button class="chip" :aria-pressed="!state.status" @click="state.status = ''">Todos</button>
           <button v-for="s in statuses" :key="s" class="chip" :aria-pressed="state.status === s" :style="{ '--c': `var(--st-${s})` }" @click="state.status = state.status === s ? '' : s"><i></i>{{ STATUS[s] }} <span class="mono">{{ statusCounts[s] ?? 0 }}</span></button>
           <button class="chip" :aria-pressed="state.pending" @click="state.pending = !state.pending">Finalidade pendente</button>
         </div>
-        <div class="filters" role="group" aria-label="Filtros e ordem">
+        <div class="filters more-filters" id="moreFilters" :class="{ open: showFilters }" role="group" aria-label="Filtros e ordem">
           <select v-model="state.lang" class="sel" aria-label="Linguagem"><option value="">Todas as linguagens</option><option v-for="l in options.languages" :key="l">{{ l }}</option></select>
           <select v-model="state.cat" class="sel" aria-label="Categoria"><option value="">Todas as categorias</option><option v-for="c in CATEGORY_NAMES" :key="c">{{ c }}</option><option value="uncategorized">Sem categoria</option></select>
           <select v-model="state.topic" class="sel" aria-label="Topic"><option value="">Todos os topics</option><option value="missing">Sem topics</option><option v-for="t in options.topics" :key="t">{{ t }}</option></select>
@@ -90,7 +94,7 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
           <button class="chip ghost" id="reset" @click="resetFilters">Limpar</button>
         </div>
         <div class="countline"><span id="count">{{ filtered.length }} de {{ state.repos.length }} repositórios</span>
-          <span class="kpistrip"><span><b>{{ totals.deep }}</b>analisados a fundo</span><span><b>{{ totals.risks }}</b>riscos</span><span v-if="totals.deep"><b>{{ totals.noCI }}</b>sem CI</span>
+          <span class="kpistrip" :class="{ open: showFilters }"><span><b>{{ totals.deep }}</b>analisados a fundo</span><span><b>{{ totals.risks }}</b>riscos</span><span v-if="totals.deep"><b>{{ totals.noCI }}</b>sem CI</span>
             <button class="chip" id="analyzeBtn" :disabled="state.analysis.running" @click="analyzeAll">{{ state.analysis.running ? `Analisando ${state.analysis.done}/${state.analysis.total}…` : 'Analisar stack e CI' }}</button></span>
           <details v-if="state.phase === 'ready'" ref="menu" class="menu"><summary class="chip" id="exportBtn">Exportar</summary>
             <div class="menu-list" role="menu" :aria-label="`Exportar ${filtered.length} repositórios do filtro atual`">
