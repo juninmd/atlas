@@ -100,6 +100,7 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
               <button role="menuitem" @click="exportAs('md')">Relatório (Markdown)</button><button role="menuitem" @click="exportAs('topics')">Plano de topics</button>
               <small>{{ filtered.length }} repositórios do filtro atual<template v-if="state.conn.scope === 'private'">, incluindo privados</template></small>
             </div></details></div>
+        <p v-if="state.notice" id="notice" class="note" role="status">{{ state.notice }}</p>
         <p v-if="state.analysis.message" class="note" role="status">{{ state.analysis.message }}</p>
       </div>
       <div class="stage">
