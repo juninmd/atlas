@@ -110,6 +110,12 @@ watch(() => state.view, v => { document.querySelector('.stage')?.scrollTo(0, 0);
           <button class="btn pri" @click="state.connectOpen = true">Conectar ao GitHub</button>
         </div>
         <div v-else-if="state.loading && !state.repos.length" class="loading" role="status"><span class="spinner" aria-hidden="true"></span>Coletando seus repositórios…</div>
+        <div v-else-if="!state.repos.length" class="empty" id="noRepos">
+          <span class="empty-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v11H3zM9 14h6" /></svg></span>
+          <h3>{{ state.conn.user }} não tem repositórios {{ state.conn.scope === 'private' ? '' : 'públicos ' }}no GitHub.</h3>
+          <p>{{ state.conn.scope === 'private' ? 'Crie o primeiro no GitHub e toque em Atualizar.' : 'Se eles são privados, conecte com um token desse usuário. Se o nome saiu errado, tente outro.' }}</p>
+          <button class="btn pri" @click="state.connectOpen = true">Trocar usuário ou token</button>
+        </div>
         <template v-else>
           <ConstellationView v-show="state.view === 'const'" />
           <GridView v-if="state.view === 'grid'" />

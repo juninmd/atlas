@@ -165,6 +165,7 @@ kbd{font-family:var(--f-mono);font-size:12px;line-height:1;color:var(--mut);bord
 .legend li{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:8px;height:8px;border-radius:50%;background:var(--c)}
 .hint{position:absolute;right:var(--sp-4);bottom:var(--sp-3);z-index:2;pointer-events:none;font-size:var(--fs-xs);color:var(--mut)}
+.cv-none{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;display:grid;justify-items:center;gap:var(--sp-3);padding:var(--sp-4) var(--sp-5);border:1px solid var(--line);border-radius:var(--r-md);background:var(--surf);text-align:center}
 
 /* grade */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--sp-4)}
