@@ -116,6 +116,10 @@ kbd{font-family:var(--f-mono);font-size:12px;line-height:1;color:var(--mut);bord
 .search svg{width:18px;height:18px;stroke:var(--mut);fill:none;stroke-width:1.8;stroke-linecap:round;flex:none}
 .search input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:var(--fs-md)}
 .search input::placeholder{color:var(--mut);opacity:.85}
+.qchips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:calc(-1 * var(--sp-2))}
+.qchips-lbl{font-size:var(--fs-xs);color:var(--mut)}
+.qchip{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--fg);font-family:var(--f-mono)}
+.qchip span{color:var(--mut)}
 .filters{display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center}
 .sel{min-height:var(--ctl);max-width:100%;padding:0 var(--sp-2) 0 10px;background:var(--surf);border:1px solid var(--line);border-radius:10px;font-size:var(--fs-xs);color:var(--fg);transition:border-color var(--t-fast)}
 .sel:hover{border-color:var(--line2)}

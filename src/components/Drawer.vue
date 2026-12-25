@@ -5,13 +5,17 @@ import type { ReadmeDoc, Repo } from '../core/types.ts'
 import type { Tab } from '../store.ts'
 import { STATUS, SEV, statusOf, statusVar, healthOf, fmtDate, initial } from '../lib/format.ts'
 import { hue } from '../lib/constellation.ts'
-const dlg = ref<HTMLDialogElement | null>(null), readme = ref<ReadmeDoc>({ status: 'unloaded', text: '' }), purpose = ref(''), cats = ref<string[]>([]), saving = ref(false), ring = ref(false), scanning = ref(false)
+import { healthBreakdown } from '../core/analyze.ts'
+import { buildRepoSummary } from '../lib/repo-summary.ts'
+const dlg = ref<HTMLDialogElement | null>(null), readme = ref<ReadmeDoc>({ status: 'unloaded', text: '' }), purpose = ref(''), cats = ref<string[]>([]), saving = ref(false), ring = ref(false), scanning = ref(false), copyMsg = ref('')
 const TABS: [Tab, string][] = [['over', 'Visão geral'], ['tech', 'Raio-X'], ['risks', 'Riscos e melhorias'], ['readme', 'README'], ['ficha', 'Ficha']]
 const r = computed(() => state.selected as Repo | null)
 const C = 2 * Math.PI * 32
 const html = computed(() => r.value && readme.value.text ? renderFor(r.value, readme.value.text) : '')
 const topics = computed(() => r.value ? [...new Set([...(r.value.suggestedTopics || []), ...(r.value.topics || [])])] : [])
 const sig = computed(() => r.value?.scan.signals ?? null)
+const hb = computed(() => r.value ? healthBreakdown(r.value.scan.status, r.value, r.value.scan.risks) : null)
+const fmtNum = (n: number): string => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
 const YN = (v: boolean | null): string => v === null ? 'não se aplica' : v ? 'sim' : 'não'
 let req = 0
 const readmeLoads = new WeakMap<Repo, Promise<ReadmeDoc>>()
@@ -30,7 +34,7 @@ async function readReadme(repo: Repo, id: number) {
 watch(r, async (repo: Repo | null) => {
   if (!repo) { dlg.value?.open && dlg.value.close(); return }
   const id = ++req
-  ring.value = false; purpose.value = repo.purpose; cats.value = [...repo.categories]
+  ring.value = false; purpose.value = repo.purpose; cats.value = [...repo.categories]; copyMsg.value = ''
   readme.value = repo.readme || { status: 'missing', text: '' }
   await nextTick(); if (!dlg.value!.open) dlg.value!.showModal()
   requestAnimationFrame(() => ring.value = true)
@@ -54,6 +58,14 @@ const toggleCat = (c: string) => cats.value = cats.value.includes(c) ? cats.valu
 async function save() { saving.value = true; try { await saveNote(r.value!, { purpose: purpose.value.trim(), categories: cats.value }); toast('Ficha salva neste navegador.') } finally { saving.value = false } }
 function remove() { const repo = r.value!; close(); removeRepo(repo) }
 async function scan() { scanning.value = true; try { await analyzeOne(r.value!) } finally { scanning.value = false } }
+async function copySummary() {
+  if (!r.value) return
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable')
+    await navigator.clipboard.writeText(buildRepoSummary(r.value))
+    copyMsg.value = 'Resumo em Markdown copiado.'
+  } catch { copyMsg.value = 'Não foi possível copiar. Verifique a permissão da área de transferência.' }
+}
 </script>
 
 <template>
@@ -81,9 +93,27 @@ async function scan() { scanning.value = true; try { await analyzeOne(r.value!) 
           <p class="meta-line">Fonte: {{ r.purposeSource }}<template v-if="r.projectType"> · {{ projectTypes[r.projectType] || r.projectType }}</template></p>
           <h4 class="sec-title">Categorias</h4><div class="chips"><span v-for="c in r.categories" :key="c" class="tag t-cat">{{ c }}</span><span v-if="!r.categories.length" class="note inline">Sem categoria. Use a aba Ficha.</span></div>
           <h4 class="sec-title">Topics</h4><div class="chips"><span v-for="t in topics" :key="t" class="tag t-new">{{ t }}</span><span v-if="!topics.length" class="note inline">Nenhum topic.</span></div>
-          <div class="actions"><a class="btn" :href="r.url" target="_blank" rel="noopener noreferrer">Abrir no GitHub ↗</a></div>
+          <div class="actions"><a class="btn" :href="r.url" target="_blank" rel="noopener noreferrer">Abrir no GitHub ↗</a><button id="copySummary" class="btn" @click="copySummary">Copiar resumo</button></div>
+          <p v-if="copyMsg" id="copyStatus" class="note" role="status">{{ copyMsg }}</p>
         </template>
         <template v-else-if="state.tab === 'tech'">
+          <div v-if="hb" class="score-box">
+            <h4 class="sec-title">De onde vem a saúde</h4>
+            <div class="score-head">
+              <div><span>Atual</span><b>{{ r.scan.health }}</b></div>
+              <div><span>Potencial</span><b class="pot">{{ r.scan.potential }}</b><small v-if="r.scan.potential > r.scan.health">+{{ r.scan.potential - r.scan.health }}</small></div>
+            </div>
+            <div class="score-track" role="img" :aria-label="`Saúde atual ${r.scan.health} e potencial ${r.scan.potential}`">
+              <span class="now" :style="{ width: Math.min(100, r.scan.health) + '%' }"></span>
+              <span class="gain" :style="{ left: Math.min(100, r.scan.health) + '%', width: Math.max(0, Math.min(100, r.scan.potential) - Math.min(100, r.scan.health)) + '%' }"></span>
+            </div>
+            <div class="score-parts">
+              <div><span>Base {{ STATUS[r.scan.status] }}</span><b>+{{ hb.base }}</b></div>
+              <div><span>Push nos últimos 30 dias</span><b>{{ hb.recent ? `+${hb.recent}` : '0' }}</b></div>
+              <div><span>Riscos ({{ r.scan.riskCount }})</span><b>−{{ fmtNum(hb.penalty) }}</b></div>
+            </div>
+            <p class="small">{{ r.scan.potential > r.scan.health ? `Corrigindo todos os riscos, a saúde sobe para ${r.scan.potential} (+${r.scan.potential - r.scan.health}).` : 'Sem riscos pendentes: a saúde já está no teto do status.' }}</p>
+          </div>
           <template v-if="sig">
             <div class="tbl"><div class="th"><span>Sinal</span><span>Situação</span><span>Detalhe</span></div>
               <div><span>CI (GitHub Actions)</span><span :class="{ bad: !sig.ci }">{{ YN(sig.ci) }}</span><span class="mono">{{ sig.ci ? 'workflow encontrado' : 'nenhum workflow' }}</span></div>
@@ -117,3 +147,22 @@ async function scan() { scanning.value = true; try { await analyzeOne(r.value!) 
     </template>
   </dialog>
 </template>
+
+<style scoped>
+.score-box{display:grid;gap:var(--sp-3);padding:var(--sp-4);border:1px solid var(--line);border-radius:var(--r-lg);background:var(--surf2)}
+.score-head{display:flex;gap:var(--sp-6);align-items:flex-end}
+.score-head div{display:flex;align-items:baseline;gap:8px}
+.score-head span{font-size:var(--fs-xs);color:var(--mut)}
+.score-head b{font-family:var(--f-display);font-size:var(--fs-2xl);font-variant-numeric:tabular-nums}
+.score-head b.pot{color:var(--st-ativo)}
+.score-head small{font-family:var(--f-mono);font-size:var(--fs-xs);color:var(--st-ativo)}
+.score-track{position:relative;height:10px;border-radius:var(--r-full);background:var(--surf3);overflow:hidden}
+.score-track span{position:absolute;top:0;bottom:0;border-radius:var(--r-full)}
+.score-track .now{left:0;background:var(--accent)}
+.score-track .gain{background:repeating-linear-gradient(135deg,var(--st-ativo) 0 4px,transparent 4px 8px);opacity:.7}
+.score-parts{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
+.score-parts div{display:grid;gap:2px;padding:8px var(--sp-3);background:var(--surf)}
+.score-parts span{font-size:var(--fs-xs);color:var(--mut)}
+.score-parts b{font-family:var(--f-mono);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+@media (max-width:560px){.score-parts{grid-template-columns:1fr}}
+</style>

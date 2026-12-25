@@ -61,6 +61,8 @@ export interface Tech { name: string; range: string; ecosystem: Ecosystem; kind:
 export interface Scan {
   status: Status
   health: number
+  /** Saúde que o repositório teria corrigindo todos os riscos listados. */
+  potential: number
   risks: Risk[]
   riskCount: number
   deep: boolean

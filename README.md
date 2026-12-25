@@ -28,16 +28,17 @@ Feito em **TypeScript** (modo `strict`), Vue 3 e Vite. Publicado como site está
 | **Constelação** | Um ponto por repositório, agrupado por linguagem. Cor por status ou por linguagem. Clique para abrir o raio-X. |
 | **Grade** | Cards com busca e filtros por status, linguagem, categoria, topic, tipo de projeto, origem (original, fork, arquivado) e visibilidade. |
 | **Deck** | Um repositório por vez, com o README renderizado ao lado. Navegue com as setas ou deslizando. |
-| **Saúde** | Mosaico por status, uma célula por repositório, com a pontuação de saúde e gráficos por linguagem e risco. |
+| **Saúde** | Mosaico por status, uma célula por repositório, com a pontuação de saúde, o potencial de ganho corrigindo os riscos e gráficos por linguagem e risco. |
 | **Quem usa?** | Quais repositórios usam uma dependência, quais têm mais riscos e quais estão sem CI. Depois da análise a fundo, mostra também as **divergências** entre repositórios: versões de Node, gerenciadores de pacotes, imagens base do Docker e versões de workflows reutilizáveis. |
 
 Também inclui:
 
-- **Painel do repositório** com visão geral, raio-X, riscos e melhorias, README e ficha pessoal.
+- **Painel do repositório** com visão geral, raio-X, riscos e melhorias, README e ficha pessoal. Na visão geral, **Copiar resumo** leva para a área de transferência um Markdown com saúde, metadados, stack analisada e riscos em checklist.
 - **Ficha pessoal**: escreva a finalidade e escolha categorias. Fica só no seu navegador e não altera nada no GitHub.
 - **Remover do catálogo** com desfazer, para esconder o que você não quer ver.
 - **Exportar** o filtro atual em planilha (CSV), dados (JSON), relatório (Markdown) ou **plano de topics**, no mesmo formato da CLI. Salve em `.catalog/topics-plan.json`, revise e rode `pnpm topics:apply`. O CSV neutraliza células que começam com `=`, `+`, `-` ou `@`.
 - **Links por visão**: a URL guarda a visão (`#constelacao`, `#grade`, `#deck`, `#saude`, `#stack`), então dá para marcar ou compartilhar.
+- **Busca com operadores**: combine texto livre com `status:`, `lang:`, `topic:`, `stars:`, `health:`, `risks:`, `is:` (`private`, `public`, `fork`, `archived`, `original`) e `has:` (`ci`, `lockfile`, `license`, `topics`, `description`). Comparações aceitam `>`, `>=`, `<`, `<=`; os operadores reconhecidos viram chips removíveis abaixo da busca. Ex.: `status:abandonado lang:python stars:>=10`.
 - **Paleta de comandos** (`Ctrl K`), atalho `/` para a busca e `←` `→` no Deck.
 - **Tema claro e escuro**, que segue o sistema.
 - **PWA**: o shell do app funciona offline.
@@ -112,6 +113,10 @@ saúde = base do status + 8 (se houve push nos últimos 30 dias) − 1,5 × Σ p
 ```
 
 A base é 72 para ativo, 58 para manutenção, 46 para experimento e 24 para abandonado. O peso é 4 para gravidade alta, 2,5 para média e 1 para baixa. É uma heurística para comparar repositórios entre si, não uma auditoria.
+
+O **potencial** é a nota sem descontar os riscos (base do status + bônus de push recente, limitada a 99). A diferença entre potencial e saúde atual mostra quanto o repositório ganha ao corrigir tudo o que foi apontado; o painel do repositório decompõe a conta em base, bônus e penalidade.
+
+Na visão **Saúde**, o painel **O que corrigir primeiro** agrega os riscos do filtro atual e ordena cada tipo pelo ganho somado de saúde ao corrigi-lo, com a contagem de repositórios afetados. Um clique abre um repositório afetado direto na aba de riscos.
 
 ### Análise a fundo
 
