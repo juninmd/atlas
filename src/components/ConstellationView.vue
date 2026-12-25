@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, watch, nextTick } from 'vue'
-import { state, activeSet, openRepo, setTip } from '../store.ts'
+import { state, activeSet, openRepo, resetFilters, setTip } from '../store.ts'
 import { createConstellation } from '../lib/constellation.ts'
 import { STATUS, STATUS_ORDER, statusOf } from '../lib/format.ts'
 const cv = ref<HTMLCanvasElement | null>(null); let c: ReturnType<typeof createConstellation> | undefined
@@ -27,6 +27,7 @@ watch(() => state.view, v => { if (v === 'const') nextTick(() => c?.size()) })
       <button class="chip" @click="state.colorBy = state.colorBy === 'status' ? 'lang' : 'status'">Cor por: {{ state.colorBy === 'status' ? 'status' : 'linguagem' }}</button>
     </div>
     <canvas ref="cv" aria-label="Constelação interativa com um ponto por repositório" role="img"></canvas>
-    <p class="hint">Clique em uma estrela para abrir o raio-X</p>
+    <div v-if="!activeSet.size" class="cv-none" role="status">Nenhum repositório neste filtro. <button class="chip" @click="resetFilters">Limpar filtros</button></div>
+    <p v-else class="hint">Clique em uma estrela para abrir o raio-X</p>
   </div>
 </template>
