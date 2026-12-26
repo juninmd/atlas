@@ -123,6 +123,9 @@ kbd{font-family:var(--f-mono);font-size:12px;line-height:1;color:var(--mut);bord
 .filters{display:flex;gap:var(--sp-2);flex-wrap:wrap;align-items:center}
 .sel{min-height:var(--ctl);max-width:100%;padding:0 var(--sp-2) 0 10px;background:var(--surf);border:1px solid var(--line);border-radius:10px;font-size:var(--fs-xs);color:var(--fg);transition:border-color var(--t-fast)}
 .sel:hover{border-color:var(--line2)}
+.filter-toggle{display:none}
+.filter-toggle svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;flex:none}
+.badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:var(--r-full);background:var(--accent);color:var(--accent-ink);font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .countline{display:flex;align-items:center;flex-wrap:wrap;gap:var(--sp-3) var(--sp-5);font-size:var(--fs-sm);color:var(--mut)}
 #count{color:var(--fg);font-weight:600}
 .kpistrip{display:flex;align-items:center;gap:var(--sp-2) var(--sp-5);flex-wrap:wrap;font-size:var(--fs-xs)}
@@ -374,8 +377,18 @@ textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px var(--g
   .rail .brand,.rail .net,.rail .sp,.rail .install,.vbtn kbd,.search kbd{display:none}
   .vbtn{padding:0 var(--sp-3)}
   .vbtn[aria-pressed="true"]::before{display:none}
-  .bar{padding:var(--sp-3) var(--sp-4);gap:10px}
-  .filters .sel{flex:1 1 150px}
+  /* a barra não rola junto com o conteúdo: só busca, status e contagem ficam sempre à vista; o resto abre em "Filtros" */
+  .bar{grid-template-columns:minmax(0,1fr) auto;padding:var(--sp-3) var(--sp-4);gap:10px}
+  .bar > *{grid-column:1 / -1}
+  .bar > .search{grid-column:1}
+  .bar > .filter-toggle{display:inline-flex;grid-column:2;min-height:var(--tap);border-radius:var(--r-md);color:var(--fg)}
+  .filter-toggle[aria-expanded="true"]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+  .status-row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1 * var(--sp-4));padding-inline:var(--sp-4)}
+  .status-row::-webkit-scrollbar{display:none}
+  .status-row .chip{flex:none}
+  .more-filters:not(.open),.kpistrip:not(.open){display:none}
+  .more-filters.open{display:grid;grid-template-columns:1fr 1fr}
+  .filters .sel{width:100%}
   .kpistrip{order:3;flex-basis:100%}
   .view{padding:var(--sp-4)}
   .slide{grid-template-columns:1fr}
@@ -397,7 +410,7 @@ textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px var(--g
   .row > small{display:none}
   .tbl div{grid-template-columns:1fr 1fr}
   .tbl div > :last-child{grid-column:1 / -1}
-  .hint{display:none}
+  .hint,.legend{display:none}
 }
 /* menos movimento: o !important é o padrão aceito aqui, para nenhuma animação escapar */
 @media (prefers-reduced-motion:reduce){
