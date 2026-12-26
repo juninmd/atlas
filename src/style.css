@@ -287,7 +287,8 @@ dialog::backdrop{background:var(--scrim);backdrop-filter:blur(6px)}
 .tabs button:hover{color:var(--fg)}
 .tabs button[aria-selected="true"]{color:var(--fg);font-weight:600}
 .tabs button[aria-selected="true"]::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--accent);animation:grow .3s backwards}
-.d-body{flex:1;display:grid;gap:var(--sp-4);align-content:start;padding:var(--sp-6) var(--sp-6) var(--sp-8);overflow-y:auto;animation:up .3s backwards}
+/* max-content: sem isso, quando o painel rola, os blocos com overflow:hidden (como a tabela de sinais) encolhem e escondem linhas */
+.d-body{flex:1;display:grid;grid-auto-rows:max-content;gap:var(--sp-4);align-content:start;padding:var(--sp-6) var(--sp-6) var(--sp-8);overflow-y:auto;animation:up .3s backwards}
 @keyframes up{from{opacity:0;transform:translateY(8px)}}
 .d-body > p{color:var(--mut)}
 .d-body > p.big{color:var(--fg)}
