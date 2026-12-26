@@ -139,6 +139,22 @@ function explain(e: unknown): string {
 
 /* conexão */
 export interface ConnectInput { user?: string; token?: string | null; remember?: boolean; force?: boolean }
+/** Falhas passageiras (sem rede, cota esgotada, GitHub fora do ar) não impedem de ver o que já está salvo neste navegador. */
+const isTemporary = (e: ApiError): boolean => Boolean(e.network || e.rateLimited || (e.status && e.status >= 500))
+let temporaryFailure = false
+async function openSaved(user: string, hasToken: boolean, reason: string): Promise<boolean> {
+  const key = (withPrivate: boolean) => `snap:${user.toLowerCase()}:${withPrivate}`
+  const own = hasToken ? await db.get<Snapshot>(key(true)) : undefined
+  const snap = own ?? await db.get<Snapshot>(key(false))
+  if (!snap) return false
+  state.conn = { user, login: '', scope: own ? 'private' : 'public', hasToken, remembered: credentials.remembered() }
+  stackIndex = (await db.get<StackIndex>(`stack:${user.toLowerCase()}`)) || { schema: SCHEMA, repos: [] }
+  refreshReport()
+  state.generated = new Date(snap.at).toISOString(); build(snap.repos)
+  const when = new Date(snap.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  Object.assign(state, { notice: `Mostrando o catálogo salvo em ${when}. ${reason}`, error: '', phase: 'ready', connectOpen: false })
+  return true
+}
 export async function connect({ user = '', token, remember = false, force = false }: ConnectInput): Promise<boolean> {
   state.error = ''; state.loading = true
   try {
@@ -155,7 +171,7 @@ export async function connect({ user = '', token, remember = false, force = fals
     const cachedSnap = snap && Date.now() - snap.at < FRESH_MS
     const list = cachedSnap ? null : await auth.inventory({ user: target, includePrivate })
     // Só persiste credenciais depois que todas as consultas deram certo: erro de token ou usuário não sobrescreve a sessão válida.
-    credentials.saveToken(cleanToken, remember); credentials.saveUser(cleanUser)
+    credentials.saveToken(cleanToken, remember); credentials.saveUser(target)
     state.conn = { user: target, login: login || '', scope: includePrivate ? 'private' : 'public', hasToken: Boolean(cleanToken), remembered: Boolean(cleanToken) && remember }
     stackIndex = nextStack
     refreshReport()
@@ -163,9 +179,9 @@ export async function connect({ user = '', token, remember = false, force = fals
     else {
       await db.set(key, { at: Date.now(), repos: list! } satisfies Snapshot); state.generated = new Date().toISOString(); build(list!)
     }
-    state.phase = 'ready'; state.connectOpen = false
+    state.phase = 'ready'; state.connectOpen = false; state.notice = ''
     return true
-  } catch (e) { state.error = explain(e); return false } finally { state.loading = false }
+  } catch (e) { state.error = explain(e); temporaryFailure = isTemporary(e as ApiError); return false } finally { state.loading = false }
 }
 // The connect modal (where state.error is rendered) is closed during a refresh, so report the outcome in a toast.
 export async function refresh(): Promise<boolean> {
@@ -177,14 +193,15 @@ export async function refresh(): Promise<boolean> {
 export async function disconnect(): Promise<void> {
   credentials.clearAll(); forgetSecrets(); await db.clear()
   raw = []; stackIndex = { schema: SCHEMA, repos: [] }
-  Object.assign(state, { repos: [], report: null, phase: 'welcome', error: '', conn: { ...NO_CONN }, rate: { ...NO_RATE }, generated: '', selected: null, connectOpen: false })
+  Object.assign(state, { repos: [], report: null, phase: 'welcome', error: '', conn: { ...NO_CONN }, rate: { ...NO_RATE }, generated: '', selected: null, connectOpen: false, notice: '' })
   resetFilters()
 }
 export async function init(): Promise<void> {
   const token = credentials.token(), user = credentials.user()
   if (!token && !user) { state.connectOpen = true; return }
   state.conn.user = user
-  if (!await connect({ user, token, remember: credentials.remembered() })) state.connectOpen = true
+  if (await connect({ user, token, remember: credentials.remembered() })) return
+  if (!temporaryFailure || !await openSaved(user, Boolean(token), state.error)) state.connectOpen = true
 }
 
 /* análise profunda (árvore, manifestos e workflows) */
