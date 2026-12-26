@@ -2,6 +2,8 @@
 
 Veja tudo o que você construiu no GitHub, com um raio-X de cada repositório.
 
+**[Abrir o Atlas](https://juninmd.github.io/atlas/)** · informe um usuário do GitHub e veja os repositórios públicos dele, sem cadastro nem token.
+
 O Atlas lê os repositórios de qualquer conta direto da API do GitHub, no navegador, e mostra status, pontuação de saúde, riscos com a correção sugerida e a stack de cada projeto. Não tem servidor, banco de dados nem usuário fixo no código. Cada pessoa informa o próprio usuário e, se quiser ver os privados, um token de leitura.
 
 Feito em **TypeScript** (modo `strict`), Vue 3 e Vite. Publicado como site estático no GitHub Pages.
@@ -45,12 +47,12 @@ Também inclui:
 
 <p>
   <img src="docs/raio-x.png" alt="Painel com riscos e melhorias de um repositório" width="49%">
-  <img src="docs/saude.png" alt="Mosaico de saúde por status" width="49%">
+  <img src="docs/saude.png" alt="Visão Saúde com o mosaico por status, o que corrigir primeiro e o potencial de cada status" width="49%">
 </p>
 
 ## Começando
 
-1. Abra o site e informe seu **usuário do GitHub**.
+1. Abra <https://juninmd.github.io/atlas/> e informe seu **usuário do GitHub**.
 2. (Opcional) Cole um **token** para incluir os repositórios privados e aumentar a cota.
 3. Clique em **Conectar**.
 

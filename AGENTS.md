@@ -11,7 +11,7 @@ Instruções para agentes que trabalham neste repositório.
 ## Comandos
 
 - `pnpm check`: typecheck + testes (obrigatório antes de commit).
-- `pnpm build && pnpm test:e2e`: o E2E roda contra o build, então rode `pnpm build` antes.
+- `pnpm build && pnpm test:e2e`: o E2E roda contra o build, então rode `pnpm build` antes. `CHROMIUM_PATH` aponta para um Chromium já instalado, quando o do Playwright não está na máquina.
 - `pnpm dev`: servidor de desenvolvimento.
 
 ## Estrutura
